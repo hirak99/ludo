@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Ludo · Arnab Bose</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1><img src="/mark.svg" width="40" alt="" />Ludo</h1>
+      <nav aria-label="Game menu">
+        <button id="save" data-icon="save">Save</button>
+        <button id="load" data-icon="load">Load</button>
+        <button id="settings" data-icon="settings" aria-label="Settings" title="Settings"></button>
+        <button id="new" class="primary" data-icon="new">New game</button>
+      </nav>
+    </header>
+    <main>
+      <div id="board" aria-label="Ludo board"></div>
+      <aside>
+        <section id="turnCard">
+          <div class="topline"><span id="mode"></span><button id="pause"></button></div>
+          <div class="row">
+            <div id="die"></div>
+            <div aria-live="polite">
+              <h2 id="turn"></h2>
+              <div id="prompt"></div>
+            </div>
+          </div>
+          <div id="pending" aria-label="Rolls in hand"></div>
+          <button id="action" class="primary"></button>
+          <div id="tools">
+            <button id="undo" data-icon="undo" title="Undo (Ctrl+Z)">Undo</button>
+            <button id="redo" data-icon="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+            <button id="hint" data-icon="hint" title="Hint (H)">Hint</button>
+          </div>
+        </section>
+        <section id="scores">
+          <div class="topline"><span>Players</span><span id="metric">Home</span></div>
+          <div id="players"></div>
+        </section>
+        <button id="help" data-icon="help">How to play</button>
+      </aside>
+    </main>
+    <footer><span>Ludo by Arnab Bose</span><span id="status" role="status"></span></footer>
+    <dialog aria-labelledby="title">
+      <form id="form">
+        <div class="dialogTitle">
+          <h2 id="title"></h2>
+          <button type="button" id="close" aria-label="Close">×</button>
+        </div>
+        <div id="content"></div>
+        <div id="error" role="alert"></div>
+        <div id="buttons"></div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

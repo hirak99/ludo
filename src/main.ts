@@ -1,0 +1,318 @@
+import { defaults, names, over, palette, seats, side, type Game, type Move } from './engine/types'
+import { newGame, pass, play, roll } from './engine/game'
+import { chooseMove, legalMoves } from './engine/moves'
+import { parseSave, validateGame } from './engine/persistence'
+import { renderBoard } from './ui/board'
+import { dot, instructions, preferences, readConfig, settings, setup, wireSetup } from './ui/setup'
+import { icon } from './ui/icons'
+
+const el = (id: string) => document.getElementById(id)!
+const button = (id: string) => el(id) as HTMLButtonElement
+const dialog = document.querySelector('dialog')!
+const form = el('form') as HTMLFormElement
+const prefs = { ...preferences }
+const storageKey = 'ludo.web.v1'
+let game = newGame(defaults)
+let paused = false
+let timer: number | undefined
+let selected: number | null = null
+let hint: Move | undefined
+let die = 0
+let notice = ''
+const undo: Game[] = [],
+  redo: Game[] = []
+
+for (const node of document.querySelectorAll<HTMLElement>('[data-icon]'))
+  node.insertAdjacentHTML('afterbegin', icon(node.dataset.icon!))
+function restore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || 'null')
+    if (!saved) return
+    game = validateGame(saved.game)
+    paused = !!saved.paused
+    for (const key of ['numbers', 'forced', 'autoComputer'] as const)
+      if (typeof saved.prefs?.[key] === 'boolean') prefs[key] = saved.prefs[key]
+    if (Number.isInteger(saved.prefs?.delay) && saved.prefs.delay >= 100 && saved.prefs.delay <= 5000)
+      prefs.delay = saved.prefs.delay
+  } catch {
+    el('status').textContent = 'Could not restore the previous game.'
+  }
+}
+function persist() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({ game, paused, prefs }))
+    el('status').textContent = 'Saved on this device'
+  } catch {
+    el('status').textContent = 'Autosave unavailable · use Save'
+  }
+}
+function replace(next: Game) {
+  game = next
+  selected = null
+  hint = undefined
+  die = 0
+  notice = ''
+  persist()
+  render()
+}
+function commit(next: Game) {
+  undo.push(game)
+  if (undo.length > 300) undo.shift()
+  redo.length = 0
+  replace(next)
+}
+function start(next: Game, pause = false) {
+  undo.length = redo.length = 0
+  paused = pause
+  replace(next)
+}
+function travel(from: Game[], to: Game[]) {
+  if (!from.length) return
+  to.push(game)
+  paused = true
+  replace(from.pop()!)
+}
+function modal(title: string, body: string, submitText?: string, submit?: () => void) {
+  clearTimeout(timer)
+  el('title').textContent = title
+  el('content').innerHTML = body
+  el('error').textContent = ''
+  el('buttons').innerHTML =
+    `<button type="button" id="cancel">${submit ? 'Cancel' : 'Close'}</button>${submit ? `<button class="primary">${submitText}</button>` : ''}`
+  button('cancel').onclick = () => dialog.close()
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    try {
+      submit?.()
+      dialog.close()
+    } catch (err) {
+      el('error').textContent = (err as Error).message
+    }
+  }
+  dialog.showModal()
+  dialog.scrollTop = 0
+}
+dialog.onclose = () => render()
+button('close').onclick = () => dialog.close()
+button('new').onclick = () => {
+  modal('New game', setup(game), 'Start game', () => start(newGame(readConfig(form, game))))
+  wireSetup(form, game, true)
+}
+button('settings').onclick = () => {
+  modal('Settings', settings(game, prefs), 'Apply', () => {
+    const config = readConfig(form, game, prefs)
+    commit({ ...game, ...config })
+  })
+  wireSetup(form, game, false)
+}
+button('help').onclick = () => modal('How to play', instructions(game))
+button('pause').onclick = () => {
+  paused = !paused
+  persist()
+  render()
+}
+button('undo').onclick = () => travel(undo, redo)
+button('redo').onclick = () => travel(redo, undo)
+button('save').onclick = () => {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(game)], { type: 'application/json' }))
+  link.download = 'ludo.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+}
+button('load').onclick = () => {
+  modal(
+    'Load game',
+    '<p>Choose a web save (.json) or original Ludo 3.11 game (.lud). Loading replaces this game and pauses automatic play.</p><input id="file" type="file" accept=".lud,.json">',
+  )
+  const file = el('file') as HTMLInputElement
+  file.onchange = async () => {
+    const item = file.files?.[0]
+    if (!item) return
+    try {
+      if (item.size > 1000000) throw Error('File too large.')
+      const data = await item.arrayBuffer()
+      if (!dialog.open || !file.isConnected) return
+      const loaded = parseSave(new Uint8Array(data))
+      start(loaded, true)
+      dialog.close()
+    } catch {
+      el('error').textContent = 'Cannot open this file. Choose a valid Ludo save.'
+    }
+  }
+}
+const computer = () => game.players[game.turn] === 2
+function moves() {
+  return game.canRoll || over(game) ? [] : legalMoves(game)
+}
+function clickBoard(p: number) {
+  if (computer() || game.canRoll || over(game)) return
+  const options = moves().filter((m) => m.die === die)
+  const choices = options.filter((m) => m.from === selected && m.to === p)
+  if (choices.length === 1) return commit(play(game, choices[0]))
+  if (choices.length) {
+    modal(
+      'Which pegs?',
+      choices
+        .map(
+          (m) =>
+            `<button type="button" class="option">${m.colors.map((c) => dot(c) + names[c]).join(' + ')}</button>`,
+        )
+        .join(''),
+    )
+    form.querySelectorAll<HTMLButtonElement>('.option').forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          commit(play(game, choices[i]))
+          dialog.close()
+        }),
+    )
+    return
+  }
+  selected = p !== selected && options.some((m) => m.from === p) ? p : null
+  hint = undefined
+  render()
+}
+button('hint').onclick = () => {
+  hint = chooseMove(game, 0)
+  selected = hint.from
+  die = hint.die
+  render()
+}
+function step() {
+  if (over(game)) return button('new').click()
+  if (game.canRoll) {
+    const next = roll(game)
+    const discarded = next.dice.length < game.dice.length
+    commit(next)
+    if (discarded) {
+      notice = 'Three sixes discarded. Roll again.'
+      render()
+    }
+    const cube = el('die')
+    cube.classList.remove('rolling')
+    void cube.offsetWidth
+    cube.classList.add('rolling')
+    return
+  }
+  const options = moves()
+  if (!options.length) commit(pass(game))
+  else if (computer()) commit(play(game, chooseMove(game, game.blunder[game.turn])))
+  else if (options.length === 1) commit(play(game, options[0]))
+  else if (hint) commit(play(game, hint))
+  else if (selected !== null) {
+    const possible = options.filter((m) => m.die === die && m.from === selected)
+    if (possible.length === 1) commit(play(game, possible[0]))
+  }
+}
+button('action').onclick = step
+function playerName(c: number) {
+  return names.filter((_, i) => side(game, i) === c).join(' + ')
+}
+function render() {
+  clearTimeout(timer)
+  const ended = over(game),
+    ai = computer(),
+    turn = game.turn,
+    r = game.rules
+  const options = moves()
+  if (!options.some((m) => m.die === die)) die = options[0]?.die || game.dice[0] || 0
+  const visible = options.filter((m) => m.die === die)
+  const targets = visible.filter((m) => m.from === selected)
+  const auto = game.canRoll
+    ? game.autoRoll[turn]
+    : ai
+      ? prefs.autoComputer
+      : options.length === 0
+        ? game.autoRoll[turn]
+        : options.length === 1 && prefs.forced
+  if (!ended && !paused && !dialog.open && auto) timer = window.setTimeout(step, prefs.delay)
+  renderBoard(
+    el('board'),
+    game,
+    ai ? [] : visible.map((m) => m.from),
+    selected,
+    hint ? [hint.to] : targets.map((m) => m.to),
+    prefs.numbers,
+    clickBoard,
+  )
+  el('mode').textContent =
+    `${r.gameType === 1 ? 'Classic' : 'Elimination'} · ${r.doubles ? 'Doubles' : r.partner ? 'Allies' : seats(game).length + ' players'}`
+  button('pause').innerHTML = paused ? icon('resume') + 'Resume' : icon('pause') + 'Pause'
+  button('pause').disabled = ended
+  el('turn').textContent = ended ? 'Game over' : playerName(turn) + '’s turn'
+  function nextAction(): [string, string] {
+    if (ended) return [playerName(game.winners[0]) + ' won!', 'New game']
+    if (game.canRoll) {
+      const message = ai ? 'Computer to roll' : game.dice.length ? 'Bonus roll' : 'Roll to begin your turn'
+      return [notice || message, 'Roll dice']
+    }
+    if (!options.length) return ['No legal moves.', 'Pass']
+    if (ai) return ['Computer to move', 'Play computer move']
+    if (hint) {
+      const who = hint.colors.map((c) => names[c]).join(' + ')
+      return [`Try ${who} to ${hint.to === 76 ? 'home' : 'the marked square'}.`, 'Play hint']
+    }
+    if (options.length === 1 || targets.length === 1) return ['One move available.', 'Make move']
+    if (selected === null) return ['Select a highlighted peg.', 'Select a peg']
+    return ['Choose a destination.', 'Select destination']
+  }
+  const [message, action] = nextAction()
+  el('prompt').textContent = message
+  button('action').textContent = action
+  const pips = ['', '5', '19', '159', '1379', '13579', '134679'][game.lastRoll || 6]
+  el('die').innerHTML = Array.from(
+    { length: 9 },
+    (_, i) => `<i>${pips.includes(String(i + 1)) ? '<b></b>' : ''}</i>`,
+  ).join('')
+  el('die').setAttribute('aria-label', game.lastRoll ? 'Last roll: ' + game.lastRoll : 'Die')
+  el('pending').innerHTML = game.dice.length ? 'In hand' : ''
+  for (const value of new Set(game.dice)) {
+    const b = document.createElement('button')
+    const count = game.dice.filter((d) => d === value).length
+    b.textContent = count > 1 ? `${value} × ${count}` : String(value)
+    b.disabled = ai || !options.some((m) => m.die === value)
+    b.setAttribute('aria-pressed', String(value === die))
+    b.onclick = () => {
+      die = value
+      selected = null
+      hint = undefined
+      render()
+    }
+    el('pending').append(b)
+  }
+  button('action').disabled = !ended && !ai && !hint && options.length > 1 && targets.length !== 1
+  button('hint').disabled = ai || !options.length
+  button('undo').disabled = !undo.length
+  button('redo').disabled = !redo.length
+  el('players').innerHTML = seats(game)
+    .map((c) => {
+      const rank = game.winners.indexOf(c)
+      const count = game.pegs
+        .filter((_, i) => side(game, i) === c)
+        .flat()
+        .filter((p) => p === 76).length
+      return `<div class="player ${c === turn && !ended ? 'current' : ''}" style="--color:${palette[c]}">${dot(c)}<b>${playerName(c)}</b><small>${rank >= 0 ? '#' + (rank + 1) : game.players[c] === 1 ? 'Human' : 'CPU'}</small><strong>${count} / ${r.totalPegs * (r.doubles ? 2 : 1)}</strong></div>`
+    })
+    .join('')
+}
+document.addEventListener('keydown', (e) => {
+  if (dialog.open || e.repeat) return
+  const key = e.key.toLowerCase()
+  if ((e.ctrlKey || e.metaKey) && key === 'z') {
+    e.preventDefault()
+    button(e.shiftKey ? 'redo' : 'undo').click()
+  } else if (key === 'f2') {
+    e.preventDefault()
+    button('new').click()
+  } else if (key === 'h' && !e.ctrlKey && !e.metaKey) button('hint').click()
+  else if (
+    key === ' ' &&
+    (e.target === document.body || e.target === document.querySelector('#board svg'))
+  ) {
+    e.preventDefault()
+    button('action').click()
+  }
+})
+restore()
+render()

@@ -1,0 +1,132 @@
+import { colors, mate, names, palette, side, type Config } from '../engine/types'
+
+export const dot = (c: number) => `<i class="dot" style="--color:${palette[c]}"></i>`
+const check = (key: string, text: string, on: boolean) =>
+  `<label class="check"><input type="checkbox" name="${key}" ${on ? 'checked' : ''}>${text}</label>`
+function select(key: string, label: string, value: number, choices: string[]) {
+  return `<label class="control"><span>${label}</span><select name="${key}">${choices.map((item, i) => `<option value="${i}" ${i === value ? 'selected' : ''}>${item}</option>`).join('')}</select></label>`
+}
+function number(key: string, label: string, value: number, min: number, max: number) {
+  return `<label class="control">${label}<input name="${key}" type="number" min="${min}" max="${max}" value="${value}" required></label>`
+}
+export interface Preferences {
+  numbers: boolean
+  forced: boolean
+  autoComputer: boolean
+  delay: number
+}
+export const preferences: Preferences = { numbers: false, forced: false, autoComputer: true, delay: 650 }
+
+export function settings(g: Config, prefs: Preferences) {
+  return `${check('numbers', 'Show board numbers', prefs.numbers)}${check('forced', 'Play the only legal human move automatically', prefs.forced)}
+    ${check('computer', 'Play computer moves automatically', prefs.autoComputer)}
+    ${number('delay', 'Pause between actions (ms)', prefs.delay, 100, 5000)}
+    <details open><summary>Roll automatically</summary>${colors
+      .filter((c) => g.players[c] && side(g, c) === c)
+      .map((c) => check(`auto${c}`, names[c], g.autoRoll[c]))
+      .join('')}</details>
+    <p>Pause automatic play anytime with the pause button. Use Space to step through rolls or moves.</p>
+    ${controllers(g, false)}`
+}
+function controllers(g: Config, fresh: boolean) {
+  return `<div id="controllers">${colors.map((c) => `<div data-seat="${c}">${select('player' + c, dot(c) + names[c], g.players[c], ['Off', 'Human', 'Computer'])}</div>`).join('')}</div>
+    <details><summary>Computer strength</summary><p>Smaller blunder ranges give stronger play. Zero always picks a top-scoring move.</p>
+    ${colors.map((c) => number('skill' + c, names[c] + ' range', g.blunder[c], 0, 30000)).join('')}</details>
+    ${fresh ? '' : '<p>Change who controls active colors without restarting. Rule changes require a new game.</p>'}`
+}
+export function setup(g: Config) {
+  const r = g.rules
+  return `${select('mode', 'Play style', r.doubles ? 2 : r.partner ? 1 : 0, ['Individual', 'Allies · separate turns', 'Doubles · shared turns'])}
+    ${select('partner', 'Red partners with', r.partner || 2, names)}
+    ${controllers(g, true)}
+    <details><summary>Game rules</summary>
+    ${select('type', 'Game', r.gameType - 1, ['Classic', 'Elimination'])}
+    ${number('total', 'Pegs per color', r.totalPegs, 1, 4)}${number('start', 'Already on track', r.pegsOnStart, 0, 4)}
+    ${select('stars', 'Safe squares', r.ignoreStars, ['All stars', 'Starts only', 'Other stars', 'None'])}
+    ${check('jump', 'Allow jumping opposing pairs', r.jumpDouble)}${check('kill', 'Capture before last track peg enters home', r.killForHome)}
+    </details><details><summary>Dice & bonus rolls</summary>
+    ${number('bias', 'Chance of six (out of 120)', r.probOfSix, 1, 119)}
+    <p>20 gives a fair die. Roll again after:</p>
+    ${['Rolling a six', 'Capturing', 'Reaching the center', 'No possible opening move'].map((label, i) => check('bonus' + i, label, !!(r.extraThrows & (1 << i)))).join('')}
+    ${check('discard', 'Discard three consecutive sixes', r.discard3Sixes)}</details>`
+}
+export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
+  const field = (name: string) => form.elements.namedItem(name) as HTMLSelectElement
+  function change() {
+    const mode = fresh ? +field('mode').value : g.rules.doubles ? 2 : g.rules.partner ? 1 : 0
+    const partner = fresh ? +field('partner').value : g.rules.partner
+    if (fresh) {
+      field('partner').options[0].disabled = true
+      field('partner').closest('label')!.hidden = mode === 0
+    }
+    for (const c of colors) {
+      const player = field('player' + c)
+      const other = c ^ partner
+      const hidden = (mode === 2 && c > other) || (!fresh && !g.players[c])
+      form.querySelector<HTMLElement>(`[data-seat="${c}"]`)!.hidden = hidden
+      field('skill' + c).closest('label')!.hidden = hidden
+      player.previousElementSibling!.innerHTML =
+        dot(c) + names[c] + (mode === 2 ? ' + ' + names[other] : '')
+      player.options[0].disabled = !!mode || !fresh
+      if (mode && !+player.value) player.value = '2'
+    }
+  }
+  if (fresh) {
+    field('mode').onchange = change
+    field('partner').onchange = change
+  }
+  change()
+}
+export function readConfig(form: HTMLFormElement, g: Config, prefs?: Preferences): Config {
+  const data = new FormData(form)
+  const num = (key: string) => Number(data.get(key))
+  const config: Config = { rules: { ...g.rules }, players: [], blunder: [], autoRoll: [] }
+  if (!prefs) {
+    const r = config.rules
+    r.partner = num('mode') ? num('partner') : 0
+    r.doubles = num('mode') === 2
+    r.gameType = num('type') + 1
+    r.totalPegs = num('total')
+    r.pegsOnStart = num('start')
+    if (r.pegsOnStart > r.totalPegs) throw Error('The starting count exceeds the number of pegs.')
+    r.probOfSix = num('bias')
+    r.ignoreStars = num('stars')
+    r.jumpDouble = data.has('jump')
+    r.killForHome = data.has('kill')
+    r.discard3Sixes = data.has('discard')
+    r.extraThrows = colors.reduce((mask, i) => mask | (Number(data.has('bonus' + i)) << i), 0)
+  }
+  for (const c of colors) {
+    const seat = side(config, c)
+    config.players[c] = num('player' + seat)
+    config.blunder[c] = num('skill' + seat)
+    config.autoRoll[c] = prefs
+      ? data.has('auto' + seat)
+      : g.players[seat] === config.players[c]
+        ? g.autoRoll[seat]
+        : config.players[c] === 2
+  }
+  if (config.players.filter(Boolean).length < 2) throw Error('Choose at least two players.')
+  if (prefs)
+    Object.assign(prefs, {
+      numbers: data.has('numbers'),
+      forced: data.has('forced'),
+      autoComputer: data.has('computer'),
+      delay: num('delay'),
+    })
+  return config
+}
+export function instructions(g: Config) {
+  const r = g.rules
+  const bonuses = ['a six', 'a capture', 'reaching the center', 'no opening move'].filter(
+    (_, i) => r.extraThrows & (1 << i),
+  )
+  return `<b>${r.gameType === 1 ? 'Classic' : 'Elimination'} · ${r.totalPegs} pegs per color</b>
+    <p>Roll a six to bring a peg out. Complete all rolls, then choose a die, a highlighted peg and its destination. Spend rolls in any order. If you cannot move, pass.</p>
+    <p>Travel clockwise. At your color’s lane, turn toward the center or go around again. Finish by exact roll.${r.killForHome ? ' Your last peg on the outer track needs a capture by your side to enter the lane.' : ''}</p>
+    <b>Pairs & captures</b><p>Move a pair half the distance of an even roll. Land on exactly as many opposing pegs as you moved to ${r.gameType === 1 ? 'send them back to their yard' : 'remove them permanently'}. Stars protect pegs.${!r.jumpDouble ? ' Single pegs cannot jump enemy pairs outside stars.' : ''}</p>
+    ${r.partner ? `<p>Red and ${names[mate(g, 0)]} are partners; the other two colors are allied. ${r.doubles ? 'Each side moves both colors and ranks together.' : 'Each color moves and ranks separately.'}</p>` : ''}
+    <b>Bonus rolls</b><p>${bonuses.length ? 'Roll again after ' + bonuses.join(', ') + '.' : 'No bonuses.'} ${r.discard3Sixes && r.extraThrows & 1 ? 'Three consecutive sixes are discarded.' : ''} Six chance: ${r.probOfSix}/120.</p>
+    <p>${r.gameType === 1 ? 'Finish all your pegs first to win.' : 'Rank by pegs finished. A side with no pegs left in play is done.'} Play continues until all sides finish.</p>
+    <b>Shortcuts</b><p>Space: next action · H: hint · Ctrl+Z: undo · Ctrl+Shift+Z: redo · F2: new game. Undo pauses automatic play.</p>`
+}
