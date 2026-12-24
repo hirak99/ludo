@@ -1,8 +1,28 @@
-# Ludo for the web
+# Ludo
 
-A local, browser-based port of Arnab Bose’s Borland C++ Builder 3.0 game. The web app and tests run independently of the original project. GPLv3; see [Copying.txt](Copying.txt).
+A browser revival of the Ludo game I wrote for Windows in the days of Borland C++ Builder 3.0.
 
-## Run
+**[Play online](https://hirak99.github.io/ludo/)** · [Original Windows project](https://github.com/hirak99/ludogame) · [How to play](#play) · [Run locally](#run-locally)
+
+![Green previews a move against Red, Yellow and Blue on the new web board](docs/ludo.png)
+
+## A game saved in 2001
+
+There’s a [saved game](tests/Test.lud) in this repository dated November 2001. Open it with **Load** and you’ll find Yellow midway through a turn, with a six and a one still to play. All three players are computers. Switch on **Auto-play** and you can watch them pick up where they left off.
+
+I don’t know the exact date I started writing Ludo, but two backup builds of the [Windows game](https://github.com/hirak99/ludogame/tree/master/Ludo) date back to November and December 1999. The main executable is from July 2003. My brother Ambar helped me test the game and caught bugs I might never have noticed.
+
+The source went up on Google Code in April 2008. When it moved to GitHub in March 2015, the [first upload](https://github.com/hirak99/ludogame/commit/654891ba) kept its original date.
+
+From my [old README](https://github.com/hirak99/ludogame/blob/master/Ludo/Readme.htm):
+
+> Sorry for not providing network support. I do not know anything about network since I do not have much oppertunity to experiment with network (thanks to bulky phone bills-associated with the Internet).
+
+The phone bills are no longer the problem. You still have to share a board, though! Play against the computer or pass the device around. There’s no online multiplayer.
+
+The new version uses TypeScript and SVG. I used AI assistance for the port, including translating the original computer player’s [move-scoring code](https://github.com/hirak99/ludogame/blob/master/Ludo/Moves.cpp). The game itself runs entirely in your browser.
+
+## Run locally
 
 Use Node 22.12+ and npm. From this directory:
 
@@ -39,3 +59,7 @@ The original game did not save every setting. The importer infers peg counts fro
 - `src/engine/game.ts`: turn state, dice, captures and ranking from `Dice.cpp` and `Interface.cpp`.
 - `src/engine/persistence.ts`: validation and `FileIO.cpp` compatibility.
 - `src/ui/board.ts`: SVG using the geometry from `Pegs.cpp`. `src/ui/setup.ts` and `src/main.ts` replace the forms and event loop.
+
+## License
+
+Copyright 2003, 2008 Arnab Bose. Distributed under [GPLv3](Copying.txt).
