@@ -1,6 +1,7 @@
 export const colors = [0, 1, 2, 3]
 export const names = ['Red', 'Green', 'Yellow', 'Blue']
 export const palette = ['#d44842', '#148460', '#e6a51c', '#3475c9']
+export const inks = ['#ac332e', '#09694b', '#855500', '#275da1']
 export interface Rules {
   gameType: number // 1 classic, 2 elimination
   extraThrows: number // 1 six, 2 capture, 4 finish, 8 no move

@@ -1,4 +1,4 @@
-import { defaults, names, over, palette, seats, side, type Game, type Move } from './engine/types'
+import { defaults, inks, names, over, palette, seats, side, type Game, type Move } from './engine/types'
 import { newGame, pass, play, roll } from './engine/game'
 import { chooseMove, legalMoves } from './engine/moves'
 import { parseSave, validateGame } from './engine/persistence'
@@ -20,7 +20,6 @@ let hint: Move | undefined
 let preview: Move | undefined
 const actionButton = button('action')
 const dieButton = button('die')
-const inks = ['#ac332e', '#09694b', '#855500', '#275da1']
 let die = 0
 let notice = ''
 const undo: Game[] = [],
@@ -150,19 +149,34 @@ const computer = () => game.players[game.turn] === 2
 function moves() {
   return game.canRoll || over(game) ? [] : legalMoves(game)
 }
+// A zero filter leaves every roll available until the player chooses a die.
+function filteredMoves(options: Move[]) {
+  return die ? options.filter((m) => m.die === die) : options
+}
+function pips(value: number) {
+  const dots = ['', '5', '19', '159', '1379', '13579', '134679'][value]
+  return Array.from(
+    { length: 9 },
+    (_, i) => `<i>${dots.includes(String(i + 1)) ? '<b></b>' : ''}</i>`,
+  ).join('')
+}
+function miniDie(value: number) {
+  return `<span class="mini ${value === 6 ? 'six' : ''}" aria-hidden="true">${pips(value)}</span>`
+}
 function clickBoard(p: number) {
   if (el('board').inert || computer() || game.canRoll || over(game)) return
-  const options = moves().filter((m) => m.die === die)
+  const options = filteredMoves(moves())
   const choices = options.filter((m) => m.from === selected && m.to === p)
   if (choices.length === 1) return commit(play(game, choices[0]))
   if (choices.length) {
     modal(
-      'Which pegs?',
+      new Set(choices.map((m) => m.die)).size > 1 ? 'Choose a roll' : 'Which pegs?',
       choices
-        .map(
-          (m) =>
-            `<button type="button" class="option">${m.colors.map((c) => dot(c) + names[c]).join(' + ')}</button>`,
-        )
+        .map((m) => {
+          const colors = [...new Set(m.colors)].map((c) => names[c].toLowerCase()).join(' + ')
+          const pieces = m.colors.length === 1 ? `One ${colors} peg` : `Two ${colors} pegs`
+          return `<button type="button" class="option">${miniDie(m.die)} Roll ${m.die} · ${pieces} ${m.colors.map(dot).join('')}</button>`
+        })
         .join(''),
     )
     form.querySelectorAll<HTMLButtonElement>('.option').forEach(
@@ -211,7 +225,7 @@ function step() {
   } else if (options.length === 1) commit(play(game, options[0]))
   else if (hint) commit(play(game, hint))
   else if (selected !== null) {
-    const possible = options.filter((m) => m.die === die && m.from === selected)
+    const possible = filteredMoves(options).filter((m) => m.from === selected)
     if (possible.length === 1) commit(play(game, possible[0]))
   }
 }
@@ -227,8 +241,7 @@ function render() {
     turn = game.turn,
     r = game.rules
   const options = moves()
-  if (!options.some((m) => m.die === die)) die = options[0]?.die || game.dice[0] || 0
-  const visible = options.filter((m) => m.die === die)
+  const visible = filteredMoves(options)
   const targets = visible.filter((m) => m.from === selected)
   const auto = game.canRoll
     ? game.autoRoll[turn]
@@ -243,9 +256,9 @@ function render() {
   renderBoard(
     el('board'),
     game,
-    ai ? [] : visible.map((m) => m.from),
+    ai ? [] : visible,
     preview?.from ?? selected,
-    preview ? [preview.to] : hint ? [hint.to] : targets.map((m) => m.to),
+    preview ? [preview] : hint ? [hint] : targets,
     prefs.numbers,
     clickBoard,
   )
@@ -278,19 +291,18 @@ function render() {
       const who = hint.colors.map((c) => names[c]).join(' + ')
       return [`Try ${who} to ${hint.to === 76 ? 'home' : 'the marked square'}.`, 'Play hint']
     }
-    if (options.length === 1 || targets.length === 1) return ['One move available.', 'Move']
-    if (selected === null) return ['Select a highlighted peg.', 'Select peg']
-    return ['Choose a destination.', 'Select target']
+    if (selected !== null)
+      return ['Choose a marked destination.', targets.length === 1 ? 'Move' : 'Select target']
+    if (options.length === 1) return ['One move available.', 'Move']
+    if (die) return [`Roll ${die} · Select a peg.`, 'Select peg']
+    const multiple = new Set(options.map((m) => m.die)).size > 1
+    return [multiple ? 'Select a peg or a die.' : 'Select a highlighted peg.', 'Select peg']
   }
   const [message, action] = nextAction()
   el('prompt').textContent = message
   actionButton.textContent = action
   dieButton.classList.toggle('six', !game.lastRoll || game.lastRoll === 6)
-  const pips = ['', '5', '19', '159', '1379', '13579', '134679'][game.lastRoll || 6]
-  dieButton.innerHTML = Array.from(
-    { length: 9 },
-    (_, i) => `<i>${pips.includes(String(i + 1)) ? '<b></b>' : ''}</i>`,
-  ).join('')
+  dieButton.innerHTML = pips(game.lastRoll || 6)
   // Never use a tap on the die to accept a hint or choose between legal moves.
   dieButton.disabled = ended || automated || options.length > 1
   const face = game.lastRoll ? `Last roll: ${game.lastRoll}` : 'Die'
@@ -300,14 +312,21 @@ function render() {
   for (const value of new Set(game.dice)) {
     const b = document.createElement('button')
     const count = game.dice.filter((d) => d === value).length
-    b.textContent = count > 1 ? `${value} × ${count}` : String(value)
-    b.disabled = ai || automated || !options.some((m) => m.die === value)
+    b.innerHTML = miniDie(value) + (count > 1 ? `×${count}` : '')
+    const label = `Roll ${value}${count > 1 ? ` × ${count}` : ''}`
+    b.setAttribute('aria-label', label)
+    b.title = value === die ? `${label} · Clear filter` : label
+    b.disabled =
+      ai ||
+      automated ||
+      !options.some((m) => m.die === value && (selected === null || m.from === selected))
     b.setAttribute('aria-pressed', String(value === die))
     b.onclick = () => {
-      die = value
-      selected = null
+      const keyboard = b.matches(':focus-visible')
+      die = die === value ? 0 : value
       hint = undefined
       render()
+      if (keyboard) el('pending').querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)?.focus()
     }
     el('pending').append(b)
   }

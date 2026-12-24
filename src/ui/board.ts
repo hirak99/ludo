@@ -1,4 +1,4 @@
-import { colors, names, palette, star, type Game } from '../engine/types'
+import { colors, inks, names, palette, star, type Game, type Move } from '../engine/types'
 
 const size = 408
 const ink = '#263552'
@@ -198,21 +198,44 @@ function positionLabel(position: number, pegs: Peg[], action: string): string {
   return `${where}${occupants ? `, ${occupants}` : ''}${action}`
 }
 
-function controls(groups: Peg[][], sources: Set<number>, selected: number | null, targets: Set<number>): string {
+function rollBadge(area: Rect, rolls: number[], occupied: boolean): string {
+  // Put two values along the long axis of a narrow track square.
+  const vertical = area.w < area.h && rolls.length > 1
+  const width = vertical || rolls.length === 1 ? 15 : 27
+  const height = vertical ? 27 : 15
+  const x = area.x + area.w / 2
+  const y = area.y + (occupied ? area.h - height / 2 - 1 : area.h / 2)
+  return `<g class="ludo-roll" transform="translate(${x} ${y})">
+    <rect x="${-width / 2}" y="${-height / 2}" width="${width}" height="${height}" rx="5" fill="currentColor" stroke="${paper}"/>
+    ${rolls.map((roll, i) => {
+      const offset = rolls.length === 1 ? 0 : i * 12 - 6
+      return `<text x="${vertical ? 0 : offset}" y="${4 + (vertical ? offset : 0)}" text-anchor="middle" fill="white">${roll}</text>`
+    }).join('')}
+  </g>`
+}
+
+function controls(groups: Peg[][], sources: Move[], selected: number | null, targets: Move[], turn: number): string {
   return rects.map((area, position) => {
-    const isSource = sources.has(position)
+    const outgoing = sources.filter(m => m.from === position)
+    const incoming = targets.filter(m => m.to === position)
+    const isSource = outgoing.length > 0
     const isSelected = selected === position
-    const isTarget = targets.has(position)
+    const rolls = [...new Set(incoming.map(m => m.die))]
+    const isTarget = rolls.length > 0
     const active = isSource || isSelected || isTarget
-    const attributes = active ? `role="button" tabindex="0" aria-label="${positionLabel(position, groups[position], isSelected ? ', selected source' : isTarget ? ', move here' : ', available source')}"` : 'aria-hidden="true"'
+    // In doubles use the moving color, or the side's primary color for mixed or ambiguous moves.
+    const moves = isSelected ? targets : isTarget ? incoming : outgoing
+    const owners = new Set(moves.flatMap(m => m.colors))
+    const color = owners.size === 1 ? moves[0].colors[0] : turn
+    const attributes = active ? `role="button" tabindex="0" aria-label="${positionLabel(position, groups[position], isSelected ? ', selected source' : isTarget ? `, move here with ${rolls.join(' or ')}` : ', available source')}"` : 'aria-hidden="true"'
     const hit = position < 72 ? { x: area.x - 1, y: area.y - 1, w: area.w + 2, h: area.h + 2 } : area
     const focus = { x: area.x + 1, y: area.y + 1, w: area.w - 2, h: area.h - 2 }
     const radius = position >= 72 && position < 76 ? 10 : 3
     const state = isSelected ? 'selected' : isTarget ? 'target' : isSource ? 'source' : ''
-    return `<g class="ludo-position ${active ? 'ludo-action' : ''}" data-position="${position}" ${attributes}>
+    return `<g class="ludo-position ${active ? 'ludo-action' : ''}" data-position="${position}" color="${inks[color]}" ${attributes}>
       ${rect(hit, 0, 'fill="transparent" class="ludo-hit"')}
       ${state ? rect(focus, radius, `class="ludo-highlight ludo-${state}"`) : ''}
-      ${isTarget ? `<circle class="ludo-pip" cx="${area.x + area.w - 5}" cy="${area.y + area.h - 5}" r="2.8"/>` : ''}
+      ${isTarget ? rollBadge(area, rolls, groups[position].length > 0) : ''}
       ${active ? rect(focus, radius, 'class="ludo-focus"') : ''}
     </g>`
   }).join('')
@@ -225,13 +248,13 @@ const styles = `<style>
   .ludo-board .ludo-position { outline: none; }
   .ludo-board .ludo-action { cursor: pointer; }
   .ludo-board .ludo-hit { touch-action: manipulation; }
-  .ludo-board .ludo-highlight, .ludo-board .ludo-focus, .ludo-board .ludo-pip { pointer-events: none; }
+  .ludo-board .ludo-highlight, .ludo-board .ludo-focus, .ludo-board .ludo-roll { pointer-events: none; }
   .ludo-board .ludo-highlight { stroke-width: 1.8; }
-  .ludo-board .ludo-source { fill: #e2a238; fill-opacity: .15; stroke: #9b5e0f; }
-  .ludo-board .ludo-target { fill: #38a580; fill-opacity: .17; stroke: #126b54; stroke-dasharray: 3 2; }
-  .ludo-board .ludo-selected { fill: none; stroke: #213859; stroke-width: 2.6; }
-  .ludo-board .ludo-pip { fill: #126b54; stroke: #fff9eb; stroke-width: 1.1; }
-  .ludo-board .ludo-focus { fill: none; stroke: #213859; stroke-width: 1.6; opacity: 0; }
+  .ludo-board .ludo-source { fill: currentColor; fill-opacity: .12; stroke: currentColor; }
+  .ludo-board .ludo-target { fill: currentColor; fill-opacity: .17; stroke: currentColor; stroke-dasharray: 3 2; }
+  .ludo-board .ludo-selected { fill: none; stroke: currentColor; stroke-width: 2.6; }
+  .ludo-board .ludo-roll { font: 750 11px system-ui, sans-serif; }
+  .ludo-board .ludo-focus { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: 0; }
   @media (hover: hover) { .ludo-board .ludo-action:hover .ludo-focus { opacity: .65; } }
   .ludo-board .ludo-action:focus-visible .ludo-focus { opacity: 1; stroke: white; stroke-width: 2; filter: drop-shadow(0 0 .8px #12233e) drop-shadow(0 0 .8px #12233e); }
 </style>`
@@ -268,8 +291,8 @@ function animatePieces(state: BoardState, positions: Map<string, Point>): void {
 }
 
 export function renderBoard(
-  host: HTMLElement, game: Game, sources: number[], selected: number | null,
-  targets: number[], numbers: boolean, onClick: (position: number) => void,
+  host: HTMLElement, game: Game, sources: Move[], selected: number | null,
+  targets: Move[], numbers: boolean, onClick: (position: number) => void,
 ): void {
   const previous = boards.get(host)
   const id = previous?.id ?? `ludo-board-${++boardId}`
@@ -291,7 +314,7 @@ export function renderBoard(
       ${colors.map(c => yard(id, c)).join('')}${track(id, game)}${directions()}${finish()}
       ${pieces(id, pegs)}${labels(groups, numbers)}
     </g>
-    ${controls(groups, new Set(sources), selected, new Set(targets))}`
+    ${controls(groups, sources, selected, targets, game.turn)}`
 
   const positionAt = (event: Event) => (event.target as Element | null)?.closest<SVGGElement>('g[data-position]')
   svg.addEventListener('click', event => {

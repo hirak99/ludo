@@ -203,7 +203,8 @@ aside,
 #turn {
   font-size: clamp(21px, 2vw, 26px);
 }
-#die.six i {
+#die.six i,
+.mini.six i {
   background: #cf3632;
 }
 .row {
@@ -245,14 +246,29 @@ aside,
   transform: translateY(2px);
   box-shadow: 0 2px 0 #d6d3c9;
 }
-#die i {
+.mini {
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  gap: 2px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border-radius: 5px;
+  background: #fffefa;
+  box-shadow: 0 1px 2px #192f4340;
+  flex: none;
+}
+#die i,
+.mini i {
   border-radius: 50%;
   background: var(--ink);
 }
-#die i:empty {
+#die i:empty,
+.mini i:empty {
   visibility: hidden;
 }
-#die i b {
+#die i b,
+.mini i b {
   display: none;
 }
 #action {
@@ -300,7 +316,16 @@ aside,
   flex: none;
 }
 #pending button:disabled {
-  opacity: 0.78;
+  opacity: 0.45;
+}
+#pending [aria-pressed='true']:disabled {
+  opacity: 0.9;
+}
+#pending button:enabled:hover {
+  border-color: var(--active);
+}
+.option {
+  flex-wrap: wrap;
 }
 #pending button {
   border: 1px solid var(--line);
@@ -513,7 +538,7 @@ p {
   #help,
   #mode,
   #scores .topline,
-  #pending span,
+  #pending > span,
   .shortcuts {
     display: none;
   }
