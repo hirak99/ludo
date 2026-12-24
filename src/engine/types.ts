@@ -72,7 +72,7 @@ export const defaults: Config = {
     discard3Sixes: true,
     jumpDouble: false,
     ignoreStars: 0,
-    killForHome: true,
+    killForHome: false,
     probOfSix: 20,
     totalPegs: 4,
     pegsOnStart: 0,

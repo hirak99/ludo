@@ -62,7 +62,7 @@ export function setup(g: Config) {
     <label class="control">Pegs per color<select name="total">${pegOptions(1, 4, r.totalPegs)}</select></label>
     <label class="control">Already on track<select name="start">${pegOptions(0, r.totalPegs, r.pegsOnStart)}</select></label>
     ${select('stars', 'Safe squares', r.ignoreStars, ['All stars', 'Starts only', 'Other stars', 'None'])}
-    ${check('jump', 'Allow jumping opposing pairs', r.jumpDouble)}${check('kill', 'Capture before last track peg enters home', r.killForHome)}
+    ${check('jump', 'Allow jumping opposing pairs', r.jumpDouble)}${check('kill', 'Require a capture before the last peg leaves the main track', r.killForHome)}
     </details><details><summary>Dice & bonus rolls</summary>
     ${number('bias', 'Chance of six (out of 120)', r.probOfSix, 1, 119)}
     <p>20 gives a fair die. Roll again after:</p>
