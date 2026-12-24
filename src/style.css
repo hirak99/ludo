@@ -466,6 +466,28 @@ input[type='number'] {
   gap: 8px;
   align-items: center;
 }
+.strength {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-top: 10px;
+}
+.strength label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.strength output {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.strength input {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  height: 34px;
+  cursor: pointer;
+}
 details {
   border-top: 1px solid var(--line);
   padding-top: 12px;

@@ -34,10 +34,22 @@ export function settings(g: Config, prefs: Preferences) {
     <p>Turn Auto-play off to step through rolls and moves manually. Turning it back on restores these settings.</p>
     ${controllers(g, false)}`
 }
+const maxStrength = 2000
+function strengthSlider(c: number, blunder: number) {
+  const value = Math.max(100, Math.round((maxStrength - blunder) / 50) * 50)
+  return `<div class="strength">
+    <label for="skill${c}">${dot(c)}<span>${names[c]}</span></label>
+    <output for="skill${c}">${value}</output>
+    <input id="skill${c}" name="skill${c}" type="range" min="100" max="${maxStrength}" step="50" value="${value}">
+  </div>`
+}
 function controllers(g: Config, fresh: boolean) {
   return `<div id="controllers">${colors.map((c) => `<div data-seat="${c}">${select('player' + c, dot(c) + names[c], g.players[c], ['Off', 'Human', 'Computer'])}</div>`).join('')}</div>
-    <details><summary>Computer strength</summary><p>Smaller blunder ranges give stronger play. Zero always picks a top-scoring move.</p>
-    ${colors.map((c) => number('skill' + c, names[c] + ' range', g.blunder[c], 0, 30000)).join('')}</details>
+    <details><summary>Computer strength</summary>
+    <p>Higher values make the computer play stronger moves. At 2000, it always chooses a move it considers best.</p>
+    ${colors.map((c) => strengthSlider(c, g.blunder[c])).join('')}
+    <div class="control"><small>100 · Weaker</small><small>Stronger · 2000</small></div>
+    <button type="button" class="option" id="setAll">Set all to 1000</button></details>
     ${fresh ? '' : '<p>Change who controls active colors without restarting. Rule changes require a new game.</p>'}`
 }
 export function setup(g: Config) {
@@ -59,6 +71,26 @@ export function setup(g: Config) {
 }
 export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
   const field = (name: string) => form.elements.namedItem(name) as HTMLSelectElement
+  const sliders = form.querySelectorAll<HTMLInputElement>('.strength input')
+  const setAll = form.querySelector<HTMLButtonElement>('#setAll')!
+  let strength = '1000'
+  function update(slider: HTMLInputElement) {
+    slider.dataset.edited = 'true'
+    slider.previousElementSibling!.textContent = slider.value
+  }
+  for (const slider of sliders) {
+    slider.oninput = () => {
+      update(slider)
+      strength = slider.value
+      setAll.textContent = `Set all to ${strength}`
+    }
+  }
+  setAll.onclick = () => {
+    for (const slider of sliders) {
+      slider.value = strength
+      update(slider)
+    }
+  }
   function change() {
     const mode = fresh ? +field('mode').value : g.rules.doubles ? 2 : g.rules.partner ? 1 : 0
     const partner = fresh ? +field('partner').value : g.rules.partner
@@ -71,9 +103,11 @@ export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
       const other = c ^ partner
       const hidden = (mode === 2 && c > other) || (!fresh && !g.players[c])
       form.querySelector<HTMLElement>(`[data-seat="${c}"]`)!.hidden = hidden
-      field('skill' + c).closest('label')!.hidden = hidden
-      player.previousElementSibling!.innerHTML =
-        dot(c) + names[c] + (mode === 2 ? ' + ' + names[other] : '')
+      const group = field('skill' + c).closest<HTMLElement>('.strength')!
+      group.hidden = hidden
+      const name = names[c] + (mode === 2 ? ' + ' + names[other] : '')
+      group.querySelector('span')!.textContent = name
+      player.previousElementSibling!.innerHTML = dot(c) + name
       player.options[0].disabled = !!mode || !fresh
       if (mode && !+player.value) player.value = '2'
     }
@@ -112,7 +146,9 @@ export function readConfig(form: HTMLFormElement, g: Config, prefs?: Preferences
   for (const c of colors) {
     const seat = side(config, c)
     config.players[c] = num('player' + seat)
-    config.blunder[c] = num('skill' + seat)
+    // Keep older saves' off-step or out-of-range values until explicitly edited.
+    const slider = form.elements.namedItem('skill' + seat) as HTMLInputElement
+    config.blunder[c] = slider.dataset.edited ? maxStrength - slider.valueAsNumber : g.blunder[seat]
     config.autoRoll[c] = prefs
       ? data.has('auto' + seat)
       : g.players[seat] === config.players[c]
