@@ -70,22 +70,31 @@ function groupByPosition(game: Game): Peg[][] {
 function placements(groups: Peg[][]): Map<string, Placement> {
   const result = new Map<string, Placement>()
   groups.forEach((pegs, position) => {
+    if (position === 76) {
+      // Center each color independently, even when peg indices have gaps.
+      // A 14-unit pitch overlaps 18.8-unit pegs without crowding adjacent lanes.
+      for (const color of colors) {
+        const row = pegs.filter(peg => peg.color === color)
+        row.forEach(({ index }, slot) => {
+          const offset = ((row.length - 1) / 2 - slot) * 14
+          result.set(`${color}-${index}`, { ...rotate(162, 204 + offset, color), radius: 9.4 })
+        })
+      }
+      return
+    }
     const { x, y } = center(rects[position])
     const across = rects[position].w > rects[position].h
     const radius = pegs.length <= 2 ? 9 : pegs.length <= 4 ? 8 : 7
     pegs.forEach(({ color, index }, i) => {
       let point: Point
-      if (position === 76) {
-        // Four finished pegs sit along the edge facing their own lane.
-        point = rotate(163, 204 + (1.5 - index) * 20, color)
-      } else if (position >= 72) {
+      if (position >= 72) {
         const slot = 3 - index // Same order as SendToHome; empty cups stay put.
         point = { x: x + (slot & 1 ? 18.5 : -18.5), y: y + (slot & 2 ? 18.5 : -18.5) }
       } else {
         const spread = pegs.length === 1 ? 0 : 16 * (i / (pegs.length - 1) - 0.5)
         point = { x: x + (across ? spread : 0), y: y + (across ? 0 : spread) }
       }
-      result.set(`${color}-${index}`, { ...point, radius: position === 76 ? 8.3 : position >= 72 ? 11 : radius })
+      result.set(`${color}-${index}`, { ...point, radius: position >= 72 ? 11 : radius })
     })
   })
   return result
