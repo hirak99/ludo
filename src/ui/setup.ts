@@ -6,6 +6,12 @@ const check = (key: string, text: string, on: boolean) =>
 function select(key: string, label: string, value: number, choices: string[]) {
   return `<label class="control"><span>${label}</span><select name="${key}">${choices.map((item, i) => `<option value="${i}" ${i === value ? 'selected' : ''}>${item}</option>`).join('')}</select></label>`
 }
+function pegOptions(min: number, max: number, selected: number) {
+  return Array.from({ length: max - min + 1 }, (_, i) => {
+    const n = min + i
+    return `<option${n === selected ? ' selected' : ''}>${n}</option>`
+  }).join('')
+}
 function number(key: string, label: string, value: number, min: number, max: number) {
   return `<label class="control">${label}<input name="${key}" type="number" min="${min}" max="${max}" value="${value}" required></label>`
 }
@@ -41,7 +47,8 @@ export function setup(g: Config) {
     ${controllers(g, true)}
     <details><summary>Game rules</summary>
     ${select('type', 'Game', r.gameType - 1, ['Classic', 'Elimination'])}
-    ${number('total', 'Pegs per color', r.totalPegs, 1, 4)}${number('start', 'Already on track', r.pegsOnStart, 0, 4)}
+    <label class="control">Pegs per color<select name="total">${pegOptions(1, 4, r.totalPegs)}</select></label>
+    <label class="control">Already on track<select name="start">${pegOptions(0, r.totalPegs, r.pegsOnStart)}</select></label>
     ${select('stars', 'Safe squares', r.ignoreStars, ['All stars', 'Starts only', 'Other stars', 'None'])}
     ${check('jump', 'Allow jumping opposing pairs', r.jumpDouble)}${check('kill', 'Capture before last track peg enters home', r.killForHome)}
     </details><details><summary>Dice & bonus rolls</summary>
@@ -72,6 +79,12 @@ export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
     }
   }
   if (fresh) {
+    const total = field('total')
+    const start = field('start')
+    total.onchange = () => {
+      const max = Number(total.value)
+      start.innerHTML = pegOptions(0, max, Math.min(Number(start.value), max))
+    }
     field('mode').onchange = change
     field('partner').onchange = change
   }
