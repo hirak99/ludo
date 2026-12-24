@@ -271,14 +271,8 @@ function render() {
   const options = moves()
   const visible = filteredMoves(options)
   const targets = visible.filter((m) => m.from === selected)
-  const auto = game.canRoll
-    ? game.autoRoll[turn]
-    : ai
-      ? prefs.autoComputer
-      : options.length === 0
-        ? game.autoRoll[turn]
-        : options.length === 1 && prefs.forced
-  const automated = !paused && auto
+  const autoMove = ai ? prefs.autoComputer : options.length === 1 && prefs.forced
+  const automated = !paused && (game.canRoll ? game.autoRoll[turn] : options.length === 0 || autoMove)
   if (automated && !dialog.open) timer = window.setTimeout(step, prefs.delay)
   el('board').inert = ai || automated
   renderBoard(
@@ -305,7 +299,10 @@ function render() {
           : 'Roll to begin your turn'
       return [notice || message, 'Roll dice']
     }
-    if (!options.length) return ['No legal moves.', automated ? 'Passing…' : 'Pass']
+    if (!options.length) {
+      const retry = game.firstMove && (r.extraThrows & 8)
+      return [retry ? 'No legal moves. Bonus roll next.' : 'No legal moves.', automated ? 'Passing…' : 'Pass']
+    }
     if (preview)
       return [
         `Moving ${preview.colors.length === 2 ? 'a pair' : 'a peg'} with ${preview.die}.`,
