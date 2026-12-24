@@ -458,13 +458,26 @@ p {
     }
   }
 }
-@media (max-width: 760px) {
+#mobileHelp {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .shortcuts {
+    display: none;
+  }
+}
+@media (max-width: 760px), (orientation: landscape) and (max-height: 540px) {
   body {
+    --insets: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
     max-width: 590px;
+    padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom)
+      max(8px, env(safe-area-inset-left));
+    min-height: 100dvh;
   }
   header {
-    margin-bottom: 14px;
-    padding: 12px 0;
+    margin-bottom: 6px;
+    padding: 3px 0;
+    gap: 4px;
   }
   h1 {
     font-size: 28px;
@@ -481,21 +494,61 @@ p {
     padding: 7px;
     font-size: 13px;
   }
-  nav button:not(#settings) svg {
+  nav button:not(#settings, #mobileHelp) svg,
+  #help,
+  #mode,
+  #scores .topline,
+  #pending span,
+  .shortcuts {
     display: none;
   }
-  main {
-    grid-template-columns: 1fr;
-    gap: 16px;
+  #mobileHelp {
+    display: flex;
   }
-  aside {
-    gap: 12px;
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  /* Header and gap: 63px. Card: 68px turn + 174px scores + 44px tools + borders. */
+  #board {
+    justify-self: center;
+    max-width: max(280px, calc(100dvh - var(--insets) - 355px));
   }
   #turnCard {
-    padding: 12px 16px;
+    padding: 0 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    border-radius: 15px;
   }
   .row {
-    height: 88px;
+    grid-area: 1/1/2/-1;
+    height: 68px;
+    gap: 10px;
+    padding-left: 4px;
+  }
+  #turnCard:has(#pending button) .row {
+    padding-right: min(31vw, 130px);
+  }
+  #turn {
+    font-size: 18px;
+  }
+  #prompt {
+    font-size: 12px;
+    line-height: 1.2;
+    margin-top: 3px;
+  }
+  #pending {
+    grid-area: 1/1/2/-1;
+    justify-self: end;
+    max-width: min(31vw, 130px);
+    gap: 4px;
+  }
+  #pending #action {
+    width: 90px;
+  }
+  #pending button {
+    min-width: 32px;
   }
   #die {
     width: 52px;
@@ -506,13 +559,78 @@ p {
     font-size: 24px;
   }
   #tools {
-    margin-top: 6px;
+    margin: 0;
+    height: 44px;
+    justify-content: space-around;
+  }
+  #tools button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 4px;
+  }
+  #autoplay {
+    margin: 0;
+    padding: 0 2px 0 8px;
+    border: 0;
+    font-size: 12px;
+    gap: 5px;
+  }
+  #autoplay span {
+    width: 55px;
+    padding: 4px 5px;
   }
   #scores {
-    padding-top: 12px;
+    grid-column: 1/-1;
+    margin: 0;
+    padding: 4px 0;
+  }
+  #players {
+    display: grid;
+    grid-template-areas: 'Red Green' 'Blue Yellow';
+    grid-template-rows: repeat(2, 80px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
   }
   .player {
-    height: 58px;
+    grid-area: var(--yard);
+    height: 100%;
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    grid-template-rows: 34px 36px;
+    gap: 0 7px;
+    padding: 4px 8px;
+    border-radius: 10px;
+    font-size: 14px;
+    background: var(--tint);
+  }
+  .player small {
+    font-size: 11px;
+    margin: 0;
+  }
+  .player strong {
+    font-size: 12px;
+    grid-area: 1/3;
+  }
+  .player .dot {
+    width: 13px;
+    height: 13px;
+  }
+  .slot {
+    grid-column: 1/-1;
+  }
+  #players.doubles {
+    grid-template-areas: none;
+    grid-template-columns: 1fr;
+  }
+  #players.doubles .player {
+    grid-area: auto;
+  }
+  #turnCard:has(.doubles) #turn {
+    font-size: 16px;
+  }
+  #players.doubles .slot {
+    max-width: 180px;
+    width: 100%;
+    justify-self: center;
   }
   footer {
     padding: 12px 0;
@@ -524,12 +642,98 @@ p {
     padding: 12px 16px;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 385px) {
+  #tools svg {
+    display: none;
+  }
   h1 img {
     display: none;
   }
   nav button,
   nav .primary {
     padding-inline: 5px;
+  }
+}
+@media (orientation: portrait) and (max-height: 635px) {
+  #board {
+    max-width: max(260px, calc(100dvh - var(--insets) - 311px));
+  }
+  #players {
+    grid-template-rows: repeat(2, 68px);
+  }
+  .player {
+    padding-block: 0;
+    grid-template-rows: 32px 34px;
+  }
+  #action {
+    min-height: 32px;
+  }
+  .row {
+    height: 56px;
+  }
+  #turn {
+    font-size: 16px;
+  }
+  #die {
+    width: 42px;
+    padding: 6px;
+  }
+  #tools {
+    height: 40px;
+  }
+  header {
+    margin-bottom: 3px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  body {
+    max-width: 940px;
+  }
+  main {
+    grid-template-columns: minmax(0, 1fr) clamp(290px, 45%, 380px);
+    gap: 8px;
+  }
+  #board {
+    max-width: max(240px, calc(100dvh - var(--insets) - 60px));
+  }
+  #players,
+  #players.doubles {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .player {
+    height: 42px;
+    grid-template-columns: 14px minmax(0, 1fr) 92px 34px;
+    grid-template-rows: 1fr;
+    padding: 2px 6px;
+  }
+  .slot {
+    grid-column: 3;
+  }
+  .player strong {
+    grid-column: 4;
+  }
+  .row {
+    height: 60px;
+  }
+  #turnCard:has(#pending button) .row {
+    padding-right: 94px;
+  }
+  #pending {
+    max-width: 94px;
+  }
+  #die {
+    width: 44px;
+    padding: 6px;
+  }
+  #turn {
+    font-size: 16px;
+  }
+  #tools svg {
+    display: none;
+  }
+  #tools {
+    height: 40px;
   }
 }

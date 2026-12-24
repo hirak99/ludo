@@ -109,7 +109,7 @@ button('settings').onclick = () => {
   })
   wireSetup(form, game, false)
 }
-button('help').onclick = () => modal('How to play', instructions(game))
+button('help').onclick = button('mobileHelp').onclick = () => modal('How to play', instructions(game))
 button('autoplay').onclick = () => {
   paused = !paused
   persist()
@@ -291,7 +291,7 @@ function render() {
     (_, i) => `<i>${pips.includes(String(i + 1)) ? '<b></b>' : ''}</i>`,
   ).join('')
   el('die').setAttribute('aria-label', game.lastRoll ? 'Last roll: ' + game.lastRoll : 'Die')
-  el('pending').textContent = game.dice.length ? 'In hand' : 'In hand　—'
+  el('pending').innerHTML = `<span>${game.dice.length ? 'In hand' : 'In hand　—'}</span>`
   for (const value of new Set(game.dice)) {
     const b = document.createElement('button')
     const count = game.dice.filter((d) => d === value).length
@@ -311,6 +311,7 @@ function render() {
   button('hint').disabled = ai || automated || !options.length
   button('undo').disabled = !undo.length
   button('redo').disabled = !redo.length
+  el('players').classList.toggle('doubles', r.doubles)
   el('players').innerHTML = seats(game)
     .map((c) => {
       const rank = game.winners.indexOf(c)
@@ -319,9 +320,9 @@ function render() {
         .flat()
         .filter((p) => p === 76).length
       const label = rank >= 0 ? `Rank #${rank + 1}` : game.players[c] === 1 ? 'Human' : 'Computer'
-      return `<div class="player ${c === turn && !ended ? 'current' : ''}" style="--color:${palette[c]}">
+      return `<div class="player ${c === turn && !ended ? 'current' : ''}" style="--color:${palette[c]}; --yard:${names[c]}">
         ${dot(c)}<div><b>${playerName(c)}</b><small>${label}</small></div>
-        <div class="slot"></div><strong>${count} / ${r.totalPegs * (r.doubles ? 2 : 1)}</strong></div>`
+        <div class="slot"></div><strong aria-label="Pegs home: ${count}">${count} / ${r.totalPegs * (r.doubles ? 2 : 1)}</strong></div>`
     })
     .join('')
   const slot = el('players').querySelector('.current .slot') ?? el('pending')

@@ -128,5 +128,5 @@ export function instructions(g: Config) {
     ${r.partner ? `<p>Red and ${names[mate(g, 0)]} are partners; the other two colors are allied. ${r.doubles ? 'Each side moves both colors and ranks together.' : 'Each color moves and ranks separately.'}</p>` : ''}
     <b>Bonus rolls</b><p>${bonuses.length ? 'Roll again after ' + bonuses.join(', ') + '.' : 'No bonuses.'} ${r.discard3Sixes && r.extraThrows & 1 ? 'Three consecutive sixes are discarded.' : ''} Six chance: ${r.probOfSix}/120.</p>
     <p>${r.gameType === 1 ? 'Finish all your pegs first to win.' : 'Rank by pegs finished. A side with no pegs left in play is done.'} Play continues until all sides finish.</p>
-    <b>Shortcuts</b><p>Space: next action · H: hint · Ctrl+Z: undo · Ctrl+Shift+Z: redo · F2: new game. Undo pauses automatic play.</p>`
+    <details class="shortcuts"><summary>Keyboard shortcuts</summary><p>Space: next action · H: hint · Ctrl+Z: undo · Ctrl+Shift+Z: redo · F2: new game. Undo pauses automatic play.</p></details>`
 }
