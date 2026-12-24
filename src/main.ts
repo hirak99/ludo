@@ -17,6 +17,9 @@ let paused = false
 let timer: number | undefined
 let selected: number | null = null
 let hint: Move | undefined
+let preview: Move | undefined
+const actionButton = button('action')
+const inks = ['#ac332e', '#09694b', '#855500', '#275da1']
 let die = 0
 let notice = ''
 const undo: Game[] = [],
@@ -48,6 +51,7 @@ function persist() {
 }
 function replace(next: Game) {
   game = next
+  preview = undefined
   selected = null
   hint = undefined
   die = 0
@@ -106,7 +110,7 @@ button('settings').onclick = () => {
   wireSetup(form, game, false)
 }
 button('help').onclick = () => modal('How to play', instructions(game))
-button('pause').onclick = () => {
+button('autoplay').onclick = () => {
   paused = !paused
   persist()
   render()
@@ -146,7 +150,7 @@ function moves() {
   return game.canRoll || over(game) ? [] : legalMoves(game)
 }
 function clickBoard(p: number) {
-  if (computer() || game.canRoll || over(game)) return
+  if (el('board').inert || computer() || game.canRoll || over(game)) return
   const options = moves().filter((m) => m.die === die)
   const choices = options.filter((m) => m.from === selected && m.to === p)
   if (choices.length === 1) return commit(play(game, choices[0]))
@@ -197,15 +201,21 @@ function step() {
   }
   const options = moves()
   if (!options.length) commit(pass(game))
-  else if (computer()) commit(play(game, chooseMove(game, game.blunder[game.turn])))
-  else if (options.length === 1) commit(play(game, options[0]))
+  else if (computer()) {
+    if (preview) return commit(play(game, preview))
+    // Show the actual choice, including the die, before applying it. Pausing
+    // leaves the same move ready to execute; it never rerolls the AI choice.
+    preview = chooseMove(game, game.blunder[game.turn])
+    die = preview.die
+    render()
+  } else if (options.length === 1) commit(play(game, options[0]))
   else if (hint) commit(play(game, hint))
   else if (selected !== null) {
     const possible = options.filter((m) => m.die === die && m.from === selected)
     if (possible.length === 1) commit(play(game, possible[0]))
   }
 }
-button('action').onclick = step
+actionButton.onclick = step
 function playerName(c: number) {
   return names.filter((_, i) => side(game, i) === c).join(' + ')
 }
@@ -226,52 +236,67 @@ function render() {
       : options.length === 0
         ? game.autoRoll[turn]
         : options.length === 1 && prefs.forced
-  if (!ended && !paused && !dialog.open && auto) timer = window.setTimeout(step, prefs.delay)
+  const automated = !ended && !paused && auto
+  if (automated && !dialog.open) timer = window.setTimeout(step, prefs.delay)
+  el('board').inert = ai || automated || ended
   renderBoard(
     el('board'),
     game,
     ai ? [] : visible.map((m) => m.from),
-    selected,
-    hint ? [hint.to] : targets.map((m) => m.to),
+    preview?.from ?? selected,
+    preview ? [preview.to] : hint ? [hint.to] : targets.map((m) => m.to),
     prefs.numbers,
     clickBoard,
   )
   el('mode').textContent =
     `${r.gameType === 1 ? 'Classic' : 'Elimination'} · ${r.doubles ? 'Doubles' : r.partner ? 'Allies' : seats(game).length + ' players'}`
-  button('pause').innerHTML = paused ? icon('resume') + 'Resume' : icon('pause') + 'Pause'
-  button('pause').disabled = ended
+  button('autoplay').setAttribute('aria-checked', String(!paused))
+  button('autoplay').disabled = ended
+  el('turnCard').style.setProperty('--active', ended ? 'var(--ink)' : inks[turn])
   el('turn').textContent = ended ? 'Game over' : playerName(turn) + '’s turn'
   function nextAction(): [string, string] {
     if (ended) return [playerName(game.winners[0]) + ' won!', 'New game']
+    if (automated && game.canRoll) return [notice || 'Rolling automatically…', 'Rolling…']
     if (game.canRoll) {
-      const message = ai ? 'Computer to roll' : game.dice.length ? 'Bonus roll' : 'Roll to begin your turn'
+      const message = ai
+        ? 'Computer to roll'
+        : game.dice.length
+          ? 'Bonus roll'
+          : 'Roll to begin your turn'
       return [notice || message, 'Roll dice']
     }
-    if (!options.length) return ['No legal moves.', 'Pass']
-    if (ai) return ['Computer to move', 'Play computer move']
+    if (!options.length) return ['No legal moves.', automated ? 'Passing…' : 'Pass']
+    if (preview)
+      return [
+        `Moving ${preview.colors.length === 2 ? 'a pair' : 'a peg'} with ${preview.die}.`,
+        automated ? 'Moving…' : 'Move',
+      ]
+    if (ai) return automated ? ['Choosing a move…', 'Thinking…'] : ['Computer to move', 'Choose move']
+    if (automated) return ['Only one legal move.', 'Moving…']
     if (hint) {
       const who = hint.colors.map((c) => names[c]).join(' + ')
       return [`Try ${who} to ${hint.to === 76 ? 'home' : 'the marked square'}.`, 'Play hint']
     }
-    if (options.length === 1 || targets.length === 1) return ['One move available.', 'Make move']
-    if (selected === null) return ['Select a highlighted peg.', 'Select a peg']
-    return ['Choose a destination.', 'Select destination']
+    if (options.length === 1 || targets.length === 1) return ['One move available.', 'Move']
+    if (selected === null) return ['Select a highlighted peg.', 'Select peg']
+    return ['Choose a destination.', 'Select target']
   }
   const [message, action] = nextAction()
   el('prompt').textContent = message
-  button('action').textContent = action
+  actionButton.textContent = action
+  el('die').classList.toggle('six', !game.lastRoll || game.lastRoll === 6)
   const pips = ['', '5', '19', '159', '1379', '13579', '134679'][game.lastRoll || 6]
   el('die').innerHTML = Array.from(
     { length: 9 },
     (_, i) => `<i>${pips.includes(String(i + 1)) ? '<b></b>' : ''}</i>`,
   ).join('')
   el('die').setAttribute('aria-label', game.lastRoll ? 'Last roll: ' + game.lastRoll : 'Die')
-  el('pending').innerHTML = game.dice.length ? 'In hand' : ''
+  el('pending').textContent = game.dice.length ? 'In hand' : 'In hand　—'
   for (const value of new Set(game.dice)) {
     const b = document.createElement('button')
     const count = game.dice.filter((d) => d === value).length
     b.textContent = count > 1 ? `${value} × ${count}` : String(value)
-    b.disabled = ai || !options.some((m) => m.die === value)
+    b.disabled = ai || automated || !options.some((m) => m.die === value)
     b.setAttribute('aria-pressed', String(value === die))
     b.onclick = () => {
       die = value
@@ -281,8 +306,9 @@ function render() {
     }
     el('pending').append(b)
   }
-  button('action').disabled = !ended && !ai && !hint && options.length > 1 && targets.length !== 1
-  button('hint').disabled = ai || !options.length
+  actionButton.disabled =
+    automated || (!ended && !ai && !hint && options.length > 1 && targets.length !== 1)
+  button('hint').disabled = ai || automated || !options.length
   button('undo').disabled = !undo.length
   button('redo').disabled = !redo.length
   el('players').innerHTML = seats(game)
@@ -292,9 +318,14 @@ function render() {
         .filter((_, i) => side(game, i) === c)
         .flat()
         .filter((p) => p === 76).length
-      return `<div class="player ${c === turn && !ended ? 'current' : ''}" style="--color:${palette[c]}">${dot(c)}<b>${playerName(c)}</b><small>${rank >= 0 ? '#' + (rank + 1) : game.players[c] === 1 ? 'Human' : 'CPU'}</small><strong>${count} / ${r.totalPegs * (r.doubles ? 2 : 1)}</strong></div>`
+      const label = rank >= 0 ? `Rank #${rank + 1}` : game.players[c] === 1 ? 'Human' : 'Computer'
+      return `<div class="player ${c === turn && !ended ? 'current' : ''}" style="--color:${palette[c]}">
+        ${dot(c)}<div><b>${playerName(c)}</b><small>${label}</small></div>
+        <div class="slot"></div><strong>${count} / ${r.totalPegs * (r.doubles ? 2 : 1)}</strong></div>`
     })
     .join('')
+  const slot = el('players').querySelector('.current .slot') ?? el('pending')
+  slot.append(actionButton)
 }
 document.addEventListener('keydown', (e) => {
   if (dialog.open || e.repeat) return

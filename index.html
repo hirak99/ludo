@@ -21,7 +21,7 @@
       <div id="board" aria-label="Ludo board"></div>
       <aside>
         <section id="turnCard">
-          <div class="topline"><span id="mode"></span><button id="pause"></button></div>
+          <div class="topline" id="mode"></div>
           <div class="row">
             <div id="die"></div>
             <div aria-live="polite">
@@ -30,16 +30,25 @@
             </div>
           </div>
           <div id="pending" aria-label="Rolls in hand"></div>
-          <button id="action" class="primary"></button>
+          <div id="scores">
+            <div class="topline"><span>Players</span><span>Home</span></div>
+            <div id="players"></div>
+          </div>
+          <button id="action"></button>
           <div id="tools">
             <button id="undo" data-icon="undo" title="Undo (Ctrl+Z)">Undo</button>
             <button id="redo" data-icon="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
             <button id="hint" data-icon="hint" title="Hint (H)">Hint</button>
           </div>
-        </section>
-        <section id="scores">
-          <div class="topline"><span>Players</span><span id="metric">Home</span></div>
-          <div id="players"></div>
+          <button
+            id="autoplay"
+            role="switch"
+            aria-checked="true"
+            aria-label="Auto-play"
+            title="Run automatic rolls and computer moves as configured in Settings"
+          >
+            Auto-play <span aria-hidden="true"></span>
+          </button>
         </section>
         <button id="help" data-icon="help">How to play</button>
       </aside>

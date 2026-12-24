@@ -25,7 +25,7 @@ export function settings(g: Config, prefs: Preferences) {
       .filter((c) => g.players[c] && side(g, c) === c)
       .map((c) => check(`auto${c}`, names[c], g.autoRoll[c]))
       .join('')}</details>
-    <p>Pause automatic play anytime with the pause button. Use Space to step through rolls or moves.</p>
+    <p>Turn Auto-play off to step through rolls and moves manually. Turning it back on restores these settings.</p>
     ${controllers(g, false)}`
 }
 function controllers(g: Config, fresh: boolean) {

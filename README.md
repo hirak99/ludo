@@ -19,7 +19,7 @@ Open the local address printed by Vite. `npm test` runs the engine, simulation a
 - Roll until no bonus throw is pending. Select a roll, then a highlighted source and destination. The same roll can have multiple legal uses, including a choice to keep circling instead of entering the home lane. Use **Hint** to highlight a recommended move.
 - A single moves the value shown. An even roll can also move a pair half as far. Capture requires an exact match in peg count and no friendly peg on the destination. Stars are safe. Elimination removes captured pegs instead of returning them to their yards.
 - Allies share capture credit and cannot capture each other. Doubles additionally share turns, can move mixed pairs on the track, and rank as one side. The lower-numbered color controls the side.
-- **Pause** stops automation, not manual actions. Undo/redo also pauses. Press Space for the next action when the board controls are not focused, H for a hint, F2 for setup, Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z to redo. Enter or Space activates focused controls.
+- **Auto-play** runs configured automatic rolls and moves. Turn it off to step manually. Computer moves preview the selected peg and target before moving. Undo/redo also turns Auto-play off. Press Space for the next action when the board controls are not focused, H for a hint, F2 for setup, Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z to redo. Enter or Space activates focused controls.
 
 ## Saves
 
