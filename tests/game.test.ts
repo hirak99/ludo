@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { newGame, pass, play, roll } from '../src/engine/game'
+import { validateGame } from '../src/engine/persistence'
 import { defaults, over } from '../src/engine/types'
 import type { Rules } from '../src/engine/types'
 
@@ -27,6 +28,15 @@ test('three consecutive sixes discard the run, not the turn or older dice', () =
   expect(roll(discarded, () => samples.shift()!)).toMatchObject({ dice: [4, 3], canRoll: false, lastRoll: 3 })
   expect(g.dice).toEqual([4])
   expect(roll(setup({ extraThrows: 0 }), () => 0)).toMatchObject({ dice: [6], sixes: 0, canRoll: false })
+})
+
+test('empty-hand bonus rolls survive a save and clear on the next throw', () => {
+  const six = () => 0
+  const discarded = roll(roll(roll(setup(), six), six), six)
+  const retry = pass({ ...setup({ extraThrows: 8 }), dice: [2], canRoll: false, lastRoll: 2 })
+  expect(validateGame(discarded)).toMatchObject({ dice: [], reroll: 'discard' })
+  expect(validateGame(retry)).toMatchObject({ dice: [], reroll: 'retry' })
+  for (const game of [discarded, retry]) expect(roll(game, () => .5).reroll).toBeUndefined()
 })
 
 test('validates action phase and move, then consumes only one equal die', () => {

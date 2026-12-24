@@ -45,9 +45,9 @@ export function roll(g: Game, random = Math.random): Game {
   const sixes = canRoll ? g.sixes + 1 : 0
   if (sixes === 3 && g.rules.discard3Sixes) {
     // The third six is dropped with the preceding two; keep the pending throw.
-    return { ...g, dice: g.dice.slice(0, -2), canRoll, sixes: 0, lastRoll: die }
+    return { ...g, reroll: 'discard', dice: g.dice.slice(0, -2), canRoll, sixes: 0, lastRoll: die }
   }
-  return { ...g, dice: [...g.dice, die], canRoll, sixes, lastRoll: die }
+  return { ...g, reroll: undefined, dice: [...g.dice, die], canRoll, sixes, lastRoll: die }
 }
 
 function nextTurn(g: Game): Game {
@@ -131,7 +131,7 @@ export function play(g: Game, move: Move): Game {
 export function pass(g: Game): Game {
   if (over(g) || g.canRoll || legalMoves(g).length) throw new Error('Cannot pass now')
   if (g.firstMove && (g.rules.extraThrows & EXTRA_NO_MOVE)) {
-    return { ...g, dice: [], canRoll: true, sixes: 0 }
+    return { ...g, reroll: 'retry', dice: [], canRoll: true, sixes: 0 }
   }
   return nextTurn(g)
 }

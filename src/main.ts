@@ -34,7 +34,7 @@ let preview: Move | undefined
 const actionButton = button('action')
 const dieButton = button('die')
 let die = 0
-let notice = ''
+let reminderTimer: number | undefined
 const undo: Game[] = [],
   redo: Game[] = []
 
@@ -68,7 +68,6 @@ function replace(next: Game) {
   selected = null
   hint = undefined
   die = 0
-  notice = ''
   persist()
   render()
 }
@@ -182,7 +181,16 @@ function miniDie(value: number) {
   return `<span class="mini ${value === 6 ? 'six' : ''}" aria-hidden="true">${pips(value)}</span>`
 }
 function clickBoard(p: number) {
-  if (el('board').inert || computer() || game.canRoll || over(game)) return
+  if (el('board').inert || computer() || over(game)) return
+  if (game.canRoll) {
+    if (p < 76 && game.pegs.some((row) => row.includes(p))) {
+      const card = el('turnCard')
+      card.classList.add('remind')
+      clearTimeout(reminderTimer)
+      reminderTimer = window.setTimeout(() => card.classList.remove('remind'), 950)
+    }
+    return
+  }
   const options = filteredMoves(moves())
   const choices = options.filter((m) => m.from === selected && m.to === p)
   if (choices.length === 1) return commit(play(game, choices[0]))
@@ -219,13 +227,7 @@ button('hint').onclick = () => {
 function step() {
   if (standings(game)) return
   if (game.canRoll) {
-    const next = roll(game)
-    const discarded = next.dice.length < game.dice.length
-    commit(next)
-    if (discarded) {
-      notice = 'Three sixes discarded. Roll again.'
-      render()
-    }
+    commit(roll(game))
     dieButton.classList.remove('rolling')
     void dieButton.offsetWidth
     dieButton.classList.add('rolling')
@@ -251,6 +253,7 @@ actionButton.onclick = step
 dieButton.onclick = () => actionButton.click()
 function render() {
   clearTimeout(timer)
+  el('turnCard').classList.remove('remind')
   const places = standings(game)
   el('results').hidden = !places
   el('turnCard').hidden = !!places
@@ -289,19 +292,28 @@ function render() {
   button('autoplay').setAttribute('aria-checked', String(!paused))
   el('turnCard').style.setProperty('--active', inks[turn])
   el('turn').textContent = playerName(game, turn) + '’s turn'
+  const bonus = game.canRoll && (game.dice.length > 0 || !game.firstMove || !!game.reroll)
+  el('turnCard').classList.toggle('bonus', bonus)
   function nextAction(): [string, string] {
-    if (automated && game.canRoll) return [notice || 'Rolling automatically…', 'Rolling…']
+    if (bonus) {
+      const reason = game.reroll === 'discard' ? 'Three sixes discarded.' : 'Bonus roll!'
+      const instruction = automated
+        ? 'Rolling again…'
+        : game.reroll === 'discard'
+          ? 'Roll again.'
+          : 'Roll again before moving.'
+      return [`${reason} ${instruction}`, automated ? 'Rolling…' : 'Roll again']
+    }
     if (game.canRoll) {
-      const message = ai
-        ? 'Computer to roll'
-        : game.dice.length
-          ? 'Bonus roll'
-          : 'Roll to begin your turn'
-      return [notice || message, 'Roll dice']
+      if (automated) return ['Rolling automatically…', 'Rolling…']
+      return [ai ? 'Computer to roll' : 'Roll to begin your turn', 'Roll dice']
     }
     if (!options.length) {
-      const retry = game.firstMove && (r.extraThrows & 8)
-      return [retry ? 'No legal moves. Bonus roll next.' : 'No legal moves.', automated ? 'Passing…' : 'Pass']
+      const retry = game.firstMove && r.extraThrows & 8
+      return [
+        retry ? 'No legal moves. Bonus roll next.' : 'No legal moves.',
+        automated ? 'Passing…' : 'Pass',
+      ]
     }
     if (preview)
       return [
@@ -331,7 +343,7 @@ function render() {
   const face = game.lastRoll ? `Last roll: ${game.lastRoll}` : 'Die'
   dieButton.title = dieButton.disabled ? face : `${action} · ${face}`
   dieButton.setAttribute('aria-label', dieButton.title)
-  el('pending').innerHTML = `<span>${game.dice.length ? 'In hand' : 'In hand　—'}</span>`
+  el('pending').innerHTML = `<span>${game.dice.length || bonus ? 'In hand' : 'In hand　—'}</span>`
   for (const value of new Set(game.dice)) {
     const b = document.createElement('button')
     const count = game.dice.filter((d) => d === value).length
@@ -352,6 +364,11 @@ function render() {
       if (keyboard) el('pending').querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)?.focus()
     }
     el('pending').append(b)
+  }
+  if (bonus) {
+    const pending = el('pending')
+    pending.insertAdjacentHTML('beforeend', '<i class="next-roll" aria-hidden="true">?</i>')
+    pending.scrollLeft = pending.scrollWidth
   }
   actionButton.disabled = automated || (!ai && !hint && options.length > 1 && targets.length !== 1)
   button('hint').disabled = ai || automated || !options.length

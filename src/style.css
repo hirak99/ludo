@@ -233,6 +233,34 @@ aside,
     0 4px 0 #d6d3c9,
     0 6px 9px #192f4314;
 }
+.bonus #prompt {
+  color: var(--active);
+  font-weight: 600;
+}
+.next-roll {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1.5px dashed currentColor;
+  border-radius: 5px;
+  font: bold 17px Georgia, serif;
+  color: var(--active);
+}
+.bonus #die:enabled {
+  position: relative;
+  border-color: var(--active);
+}
+.remind #die {
+  outline: 3px solid var(--active);
+  outline-offset: 2px;
+}
+.remind #prompt {
+  color: var(--active);
+  background: color-mix(in srgb, var(--active) 13%, transparent);
+  border-radius: 4px;
+}
 #die:disabled {
   opacity: 1;
 }
@@ -508,6 +536,19 @@ p {
   width: 100%;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .bonus #die:enabled::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    border: 2px solid var(--active);
+    pointer-events: none;
+    animation: bonus-ring 1.8s ease-out infinite;
+  }
+  @keyframes bonus-ring {
+    from { opacity: .55; }
+    to { opacity: 0; transform: scale(1.24); }
+  }
   .rolling {
     animation: toss 0.32s ease-out;
   }
@@ -589,7 +630,7 @@ p {
     gap: 10px;
     padding-left: 4px;
   }
-  #turnCard:has(#pending button) .row {
+  #turnCard:has(#pending button, .next-roll) .row {
     padding-right: min(31vw, 130px);
   }
   #turn {
@@ -779,7 +820,7 @@ p {
   .row {
     height: 60px;
   }
-  #turnCard:has(#pending button) .row {
+  #turnCard:has(#pending button, .next-roll) .row {
     padding-right: 94px;
   }
   #pending {

@@ -29,6 +29,7 @@ export interface Game extends Config {
   continued?: boolean // remaining Classic seat chose to finish after the podium
   dice: number[]
   canRoll: boolean
+  reroll?: 'retry' | 'discard' // These bonus rolls can look like a fresh turn with an empty hand.
   sixes: number
   firstMove: boolean
   lastRoll: number // 0 initially
