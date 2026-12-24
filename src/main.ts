@@ -19,6 +19,7 @@ let selected: number | null = null
 let hint: Move | undefined
 let preview: Move | undefined
 const actionButton = button('action')
+const dieButton = button('die')
 const inks = ['#ac332e', '#09694b', '#855500', '#275da1']
 let die = 0
 let notice = ''
@@ -193,10 +194,9 @@ function step() {
       notice = 'Three sixes discarded. Roll again.'
       render()
     }
-    const cube = el('die')
-    cube.classList.remove('rolling')
-    void cube.offsetWidth
-    cube.classList.add('rolling')
+    dieButton.classList.remove('rolling')
+    void dieButton.offsetWidth
+    dieButton.classList.add('rolling')
     return
   }
   const options = moves()
@@ -216,6 +216,7 @@ function step() {
   }
 }
 actionButton.onclick = step
+dieButton.onclick = () => actionButton.click()
 function playerName(c: number) {
   return names.filter((_, i) => side(game, i) === c).join(' + ')
 }
@@ -284,13 +285,17 @@ function render() {
   const [message, action] = nextAction()
   el('prompt').textContent = message
   actionButton.textContent = action
-  el('die').classList.toggle('six', !game.lastRoll || game.lastRoll === 6)
+  dieButton.classList.toggle('six', !game.lastRoll || game.lastRoll === 6)
   const pips = ['', '5', '19', '159', '1379', '13579', '134679'][game.lastRoll || 6]
-  el('die').innerHTML = Array.from(
+  dieButton.innerHTML = Array.from(
     { length: 9 },
     (_, i) => `<i>${pips.includes(String(i + 1)) ? '<b></b>' : ''}</i>`,
   ).join('')
-  el('die').setAttribute('aria-label', game.lastRoll ? 'Last roll: ' + game.lastRoll : 'Die')
+  // Never use a tap on the die to accept a hint or choose between legal moves.
+  dieButton.disabled = ended || automated || options.length > 1
+  const face = game.lastRoll ? `Last roll: ${game.lastRoll}` : 'Die'
+  dieButton.title = dieButton.disabled ? face : `${action} · ${face}`
+  dieButton.setAttribute('aria-label', dieButton.title)
   el('pending').innerHTML = `<span>${game.dice.length ? 'In hand' : 'In hand　—'}</span>`
   for (const value of new Set(game.dice)) {
     const b = document.createElement('button')

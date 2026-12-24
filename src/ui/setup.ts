@@ -135,7 +135,7 @@ export function instructions(g: Config) {
     (_, i) => r.extraThrows & (1 << i),
   )
   return `<b>${r.gameType === 1 ? 'Classic' : 'Elimination'} · ${r.totalPegs} pegs per color</b>
-    <p>Roll a six to bring a peg out. Complete all rolls, then choose a die, a highlighted peg and its destination. Spend rolls in any order. If you cannot move, pass.</p>
+    <p>Tap the big die to roll, pass or make the only legal move. When there’s a choice, use the board. Roll a six to bring a peg out. Complete all rolls, then choose a die, a highlighted peg and its destination. Spend rolls in any order. If you cannot move, pass.</p>
     <p>Travel clockwise. At your color’s lane, turn toward the center or go around again. Finish by exact roll.${r.killForHome ? ' Your last peg on the outer track needs a capture by your side to enter the lane.' : ''}</p>
     <b>Pairs & captures</b><p>Move a pair half the distance of an even roll. Land on exactly as many opposing pegs as you moved to ${r.gameType === 1 ? 'send them back to their yard' : 'remove them permanently'}. Stars protect pegs.${!r.jumpDouble ? ' Single pegs cannot jump enemy pairs outside stars.' : ''}</p>
     ${r.partner ? `<p>Red and ${names[mate(g, 0)]} are partners; the other two colors are allied. ${r.doubles ? 'Each side moves both colors and ranks together.' : 'Each color moves and ranks separately.'}</p>` : ''}

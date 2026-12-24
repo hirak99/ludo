@@ -220,7 +220,9 @@ aside,
   aspect-ratio: 1;
   flex: none;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  align-items: stretch;
+  appearance: none;
   gap: 4px;
   background: #fffefa;
   border: 1px solid #192f4329;
@@ -229,6 +231,19 @@ aside,
   box-shadow:
     0 4px 0 #d6d3c9,
     0 6px 9px #192f4314;
+}
+#die:disabled {
+  opacity: 1;
+}
+@media (hover: hover) {
+  #die:enabled:hover {
+    border-color: var(--active);
+    background: white;
+  }
+}
+#die:enabled:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #d6d3c9;
 }
 #die i {
   border-radius: 50%;
