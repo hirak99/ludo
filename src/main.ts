@@ -1,10 +1,23 @@
-import { defaults, inks, names, over, palette, seats, side, type Game, type Move } from './engine/types'
+import {
+  defaults,
+  inks,
+  names,
+  over,
+  palette,
+  seats,
+  side,
+  standings,
+  type Game,
+  type Move,
+} from './engine/types'
 import { newGame, pass, play, roll } from './engine/game'
 import { chooseMove, legalMoves } from './engine/moves'
 import { parseSave, validateGame } from './engine/persistence'
 import { renderBoard } from './ui/board'
 import { dot, instructions, preferences, readConfig, settings, setup, wireSetup } from './ui/setup'
 import { icon } from './ui/icons'
+import { award, playerName, podium } from './ui/standings'
+import './ui/standings.css'
 
 const el = (id: string) => document.getElementById(id)!
 const button = (id: string) => el(id) as HTMLButtonElement
@@ -115,7 +128,12 @@ button('autoplay').onclick = () => {
   persist()
   render()
 }
-button('undo').onclick = () => travel(undo, redo)
+button('different').onclick = () => button('new').click()
+button('replay').onclick = () => start(newGame(game))
+button('continue').onclick = () => {
+  if (!over(game) && standings(game)) replace({ ...game, continued: true })
+}
+button('undo').onclick = button('rewind').onclick = () => travel(undo, redo)
 button('redo').onclick = () => travel(redo, undo)
 button('save').onclick = () => {
   const link = document.createElement('a')
@@ -199,7 +217,7 @@ button('hint').onclick = () => {
   render()
 }
 function step() {
-  if (over(game)) return button('new').click()
+  if (standings(game)) return
   if (game.canRoll) {
     const next = roll(game)
     const discarded = next.dice.length < game.dice.length
@@ -231,13 +249,23 @@ function step() {
 }
 actionButton.onclick = step
 dieButton.onclick = () => actionButton.click()
-function playerName(c: number) {
-  return names.filter((_, i) => side(game, i) === c).join(' + ')
-}
 function render() {
   clearTimeout(timer)
-  const ended = over(game),
-    ai = computer(),
+  const places = standings(game)
+  el('results').hidden = !places
+  el('turnCard').hidden = !!places
+  button('undo').disabled = button('rewind').disabled = !undo.length
+  button('redo').disabled = !redo.length
+  if (places) {
+    // Suspend timers without changing the player's Auto-play preference.
+    el('board').inert = true
+    renderBoard(el('board'), game, [], null, [], prefs.numbers, clickBoard)
+    actionButton.disabled = dieButton.disabled = button('hint').disabled = true
+    button('continue').hidden = over(game)
+    el('podium').innerHTML = podium(game, places, over(game))
+    return
+  }
+  const ai = computer(),
     turn = game.turn,
     r = game.rules
   const options = moves()
@@ -250,9 +278,9 @@ function render() {
       : options.length === 0
         ? game.autoRoll[turn]
         : options.length === 1 && prefs.forced
-  const automated = !ended && !paused && auto
+  const automated = !paused && auto
   if (automated && !dialog.open) timer = window.setTimeout(step, prefs.delay)
-  el('board').inert = ai || automated || ended
+  el('board').inert = ai || automated
   renderBoard(
     el('board'),
     game,
@@ -265,11 +293,9 @@ function render() {
   el('mode').textContent =
     `${r.gameType === 1 ? 'Classic' : 'Elimination'} · ${r.doubles ? 'Doubles' : r.partner ? 'Allies' : seats(game).length + ' players'}`
   button('autoplay').setAttribute('aria-checked', String(!paused))
-  button('autoplay').disabled = ended
-  el('turnCard').style.setProperty('--active', ended ? 'var(--ink)' : inks[turn])
-  el('turn').textContent = ended ? 'Game over' : playerName(turn) + '’s turn'
+  el('turnCard').style.setProperty('--active', inks[turn])
+  el('turn').textContent = playerName(game, turn) + '’s turn'
   function nextAction(): [string, string] {
-    if (ended) return [playerName(game.winners[0]) + ' won!', 'New game']
     if (automated && game.canRoll) return [notice || 'Rolling automatically…', 'Rolling…']
     if (game.canRoll) {
       const message = ai
@@ -304,7 +330,7 @@ function render() {
   dieButton.classList.toggle('six', !game.lastRoll || game.lastRoll === 6)
   dieButton.innerHTML = pips(game.lastRoll || 6)
   // Never use a tap on the die to accept a hint or choose between legal moves.
-  dieButton.disabled = ended || automated || options.length > 1
+  dieButton.disabled = automated || options.length > 1
   const face = game.lastRoll ? `Last roll: ${game.lastRoll}` : 'Die'
   dieButton.title = dieButton.disabled ? face : `${action} · ${face}`
   dieButton.setAttribute('aria-label', dieButton.title)
@@ -330,11 +356,8 @@ function render() {
     }
     el('pending').append(b)
   }
-  actionButton.disabled =
-    automated || (!ended && !ai && !hint && options.length > 1 && targets.length !== 1)
+  actionButton.disabled = automated || (!ai && !hint && options.length > 1 && targets.length !== 1)
   button('hint').disabled = ai || automated || !options.length
-  button('undo').disabled = !undo.length
-  button('redo').disabled = !redo.length
   el('players').classList.toggle('doubles', r.doubles)
   el('players').innerHTML = seats(game)
     .map((c) => {
@@ -343,14 +366,16 @@ function render() {
         .filter((_, i) => side(game, i) === c)
         .flat()
         .filter((p) => p === 76).length
-      const label = rank >= 0 ? `Rank #${rank + 1}` : game.players[c] === 1 ? 'Human' : 'Computer'
-      return `<div class="player ${c === turn && !ended ? 'current' : ''}" style="--color:${palette[c]}; --yard:${names[c]}">
-        ${dot(c)}<div><b>${playerName(c)}</b><small>${label}</small></div>
-        <div class="slot"></div><strong aria-label="Pegs home: ${count}">${count} / ${r.totalPegs * (r.doubles ? 2 : 1)}</strong></div>`
+      const label = game.players[c] === 1 ? 'Human' : 'Computer'
+      const placed = rank >= 0 && r.gameType === 1
+      const result = placed ? award(rank) : rank >= 0 ? 'Finished' : ''
+      const state = c === turn ? 'current' : placed ? `place-${rank + 1}` : ''
+      return `<div class="player ${state}" style="--color:${palette[c]}; --yard:${names[c]}">
+        ${dot(c)}<div><b>${playerName(game, c)}</b><small>${label}</small></div>
+        <div class="slot">${result}</div><strong aria-label="Pegs home: ${count}">${count} / ${r.totalPegs * (r.doubles ? 2 : 1)}</strong></div>`
     })
     .join('')
-  const slot = el('players').querySelector('.current .slot') ?? el('pending')
-  slot.append(actionButton)
+  el('players').querySelector('.current .slot')!.append(actionButton)
 }
 document.addEventListener('keydown', (e) => {
   if (dialog.open || e.repeat) return

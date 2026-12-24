@@ -98,6 +98,10 @@ export function validateGame(value: unknown): Game {
   if (!playing.includes(game.turn) || (game.winners.length < playing.length && game.winners.includes(game.turn))) {
     invalid('turn', 'must be an assigned seat still playing, unless the game is over')
   }
+  if (input.continued !== undefined) {
+    const continued = boolean(input.continued, 'continued')
+    if (continued && rules.gameType === 1 && game.winners.length >= playing.length - 1) game.continued = true
+  }
   return game
 }
 

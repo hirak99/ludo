@@ -1,0 +1,202 @@
+.place-1 {
+  --metal: #f7c847;
+  --engraving: #805009;
+  --height: 92px;
+}
+.place-2 {
+  --metal: #cbd6e3;
+  --engraving: #40576f;
+  --height: 66px;
+}
+.place-3 {
+  --metal: #e8a46d;
+  --engraving: #753712;
+  --height: 44px;
+}
+.player.place-1,
+.player.place-2,
+.player.place-3 {
+  background: linear-gradient(125deg, var(--paper), color-mix(in srgb, var(--metal) 46%, var(--paper)));
+  box-shadow: inset 0 0 0 1px var(--metal);
+}
+.player:not(.current) .slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--engraving, var(--muted));
+}
+.award {
+  width: 30px;
+  height: 34px;
+  flex: none;
+}
+#results {
+  text-align: center;
+  padding: 24px 16px 10px;
+}
+.result-title {
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: #816025;
+  margin-bottom: 5px;
+}
+#champion {
+  font-size: 30px;
+}
+.steps {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  border-bottom: 1px solid #b9a985;
+  margin-top: 18px;
+}
+.step {
+  flex: 1;
+  max-width: 50%;
+  font-size: 14px;
+}
+.step.place-2 {
+  order: -1;
+}
+.step .cup {
+  display: block;
+  margin: 0 auto 7px;
+  width: 60px;
+  height: 60px;
+}
+#podium .dot {
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+}
+.plinth {
+  height: var(--height);
+  margin-top: 7px;
+  line-height: var(--height);
+  border-radius: 9px 9px 0 0;
+  background: linear-gradient(var(--metal), color-mix(in srgb, var(--metal) 50%, var(--paper)));
+  color: var(--engraving);
+  font-family: Georgia, serif;
+  font-size: 24px;
+  font-weight: bold;
+}
+.plinth sup {
+  font-size: 13px;
+  line-height: 0;
+}
+.fourth {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 12px;
+}
+.fourth b {
+  color: var(--ink);
+}
+.result-actions,
+.result-tools {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.result-actions {
+  margin-top: 16px;
+}
+.result-actions button {
+  flex: 1;
+  border: 1px solid var(--line);
+  padding: 9px 4px;
+}
+.result-tools {
+  margin-top: 6px;
+}
+.result-tools button {
+  padding: 6px;
+  font-size: 13px;
+}
+@media (max-width: 760px), (orientation: landscape) and (max-height: 540px) {
+  #results {
+    padding: 8px 10px 2px;
+    border-radius: 15px;
+  }
+  .result-title {
+    font-size: 10px;
+    margin-bottom: 2px;
+  }
+  #champion {
+    font-size: 23px;
+  }
+  .steps {
+    margin-top: 4px;
+  }
+  .step {
+    font-size: 13px;
+  }
+  .step .cup {
+    width: 38px;
+    height: 38px;
+    margin-bottom: 2px;
+  }
+  .plinth {
+    margin-top: 4px;
+    height: calc(var(--height) * 0.55);
+    line-height: calc(var(--height) * 0.55);
+    font-size: 20px;
+  }
+  .fourth {
+    margin-top: 5px;
+    font-size: 13px;
+  }
+  .result-actions {
+    margin-top: 6px;
+  }
+  .result-tools {
+    margin: 0;
+  }
+}
+@media (orientation: portrait) and (max-height: 635px) {
+  #results {
+    padding-top: 4px;
+  }
+  .step .cup {
+    width: 26px;
+    height: 26px;
+  }
+  .plinth {
+    height: calc(var(--height) * 0.4);
+    line-height: calc(var(--height) * 0.4);
+    font-size: 17px;
+  }
+  .fourth,
+  .steps {
+    margin-top: 1px;
+  }
+  .result-actions {
+    margin-top: 3px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plinth {
+    transform-origin: bottom;
+    animation: rise 0.4s ease-out;
+  }
+  .step .cup {
+    animation: lift 0.55s ease-out;
+  }
+  @keyframes rise {
+    from {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes lift {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}

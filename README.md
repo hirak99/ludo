@@ -41,6 +41,10 @@ Open the local address printed by Vite. `npm test` runs the engine, simulation a
 - Allies share capture credit and cannot capture each other. Doubles additionally share turns, can move mixed pairs on the track, and rank as one side. The lower-numbered color controls the side.
 - **Auto-play** runs configured automatic rolls and moves. Turn it off to step manually. Computer moves preview the selected peg and target before moving. Undo/redo also turns Auto-play off. Press Space for the next action when the board controls are not focused, H for a hint, F2 for setup, Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z to redo. Enter or Space activates focused controls.
 
+## Final standings
+
+Classic games show the podium as soon as only one player or doubles team remains. **Continue playing** lets that side finish without losing its position, and saves remember this choice. In Elimination, the last player can still change the rankings, so the podium waits until everyone finishes. **Play again** reuses the same players and rules; **New game** opens setup.
+
 ## Saves
 
 The current game and automation preferences are kept in this browser’s local storage. Undo history is session-only. **Save** downloads a JSON snapshot. **Load** accepts these snapshots and original `Ludo311` binary `.lud` games, including `tests/Test.lud`. Loaded files start paused. Rules-only files and exporting back to the old binary format are not supported.

@@ -21,6 +21,17 @@
     <main>
       <div id="board" aria-label="Ludo board"></div>
       <aside>
+        <section id="results" hidden aria-labelledby="champion">
+          <div id="podium" aria-live="polite"></div>
+          <div class="result-actions">
+            <button id="different">New game</button>
+            <button class="primary" id="replay">Play again</button>
+          </div>
+          <div class="result-tools">
+            <button id="rewind" data-icon="undo">Undo</button>
+            <button id="continue">Continue playing →</button>
+          </div>
+        </section>
         <section id="turnCard">
           <div class="topline" id="mode"></div>
           <div class="row">

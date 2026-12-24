@@ -26,6 +26,7 @@ export interface Game extends Config {
   kills: number[]
   turn: number
   winners: number[] // ordered, lowest member represents doubles
+  continued?: boolean // remaining Classic seat chose to finish after the podium
   dice: number[]
   canRoll: boolean
   sixes: number
@@ -49,6 +50,13 @@ export function seats(g: Config) {
 }
 export function over(g: Game) {
   return g.winners.length === seats(g).length
+}
+// The last Classic seat is ranked, not finished. Never add it to the engine's winners early.
+export function standings(g: Game): number[] | null {
+  if (over(g)) return [...g.winners]
+  if (g.rules.gameType !== 1 || g.continued || !g.winners.length) return null
+  const remaining = seats(g).filter((c) => !g.winners.includes(c))
+  return remaining.length === 1 ? [...g.winners, ...remaining] : null
 }
 export function star(g: Config, p: number) {
   return (
