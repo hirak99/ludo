@@ -1,4 +1,4 @@
-import { colors, defaults, mate, names, palette, side, type Config } from '../engine/types'
+import { colors, defaults, inks, mate, names, palette, side, type Config } from '../engine/types'
 
 export const dot = (c: number) => `<i class="dot" style="--color:${palette[c]}"></i>`
 export const pairDot = (c: number, other: number) =>
@@ -45,8 +45,18 @@ function strengthSlider(c: number, blunder: number) {
     <input id="skill${c}" name="skill${c}" type="range" min="100" max="${maxStrength}" step="50" value="${value}">
   </div>`
 }
+function seatPicker(c: number, value: number) {
+  const choices = ['Off', 'Human', 'Computer']
+    .map(
+      (label, i) =>
+        `<label><input type="radio" name="player${c}" value="${i}" ${i === value ? 'checked' : ''}><span>${label}</span></label>`,
+    )
+    .join('')
+  return `<div class="control seat" data-seat="${c}" role="radiogroup" aria-label="${names[c]}" style="--seat:${inks[c]}">
+    <span class="seat-name">${dot(c)}${names[c]}</span><span class="segments">${choices}</span></div>`
+}
 function controllers(g: Config, fresh: boolean) {
-  return `<div id="controllers">${colors.map((c) => `<div data-seat="${c}">${select('player' + c, dot(c) + names[c], g.players[c], ['Off', 'Human', 'Computer'])}</div>`).join('')}</div>
+  return `<div id="controllers">${colors.map((c) => seatPicker(c, g.players[c])).join('')}</div>
     <details><summary>Computer strength</summary>
     <p>Higher values make the computer play stronger moves. At 2000, it always chooses a move it considers best.</p>
     ${colors.map((c) => strengthSlider(c, g.blunder[c])).join('')}
@@ -101,18 +111,20 @@ export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
       field('partner').closest('label')!.hidden = mode === 0
     }
     for (const c of colors) {
-      const player = field('player' + c)
+      const player = form.elements.namedItem('player' + c) as RadioNodeList
+      const row = form.querySelector<HTMLElement>(`[data-seat="${c}"]`)!
       const other = c ^ partner
       const hidden = (mode === 2 && c > other) || (!fresh && !g.players[c])
-      form.querySelector<HTMLElement>(`[data-seat="${c}"]`)!.hidden = hidden
+      row.hidden = hidden
       const group = field('skill' + c).closest<HTMLElement>('.strength')!
       group.hidden = hidden
       const name = names[c] + (mode === 2 ? ' + ' + names[other] : '')
       group.querySelector('span')!.textContent = name
       const marker = mode === 2 ? pairDot(c, other) : dot(c)
       group.querySelector('.dot')!.outerHTML = marker
-      player.previousElementSibling!.innerHTML = marker + name
-      player.options[0].disabled = !!mode || !fresh
+      row.querySelector('.seat-name')!.innerHTML = marker + name
+      row.setAttribute('aria-label', name)
+      row.querySelector<HTMLInputElement>('input[value="0"]')!.disabled = !!mode || !fresh
       if (mode && !+player.value) player.value = '2'
     }
   }

@@ -161,6 +161,63 @@ aside,
 #turnCard {
   padding-bottom: 10px;
 }
+.seat-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 72px;
+}
+.seat {
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.seat[hidden] {
+  display: none;
+}
+/* Outranks `.control span`. */
+.seat .segments {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  flex: 1 1 195px;
+  max-width: 240px;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--tint);
+}
+.segments label {
+  position: relative;
+  cursor: pointer;
+}
+.segments input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.seat .segments label span {
+  justify-content: center;
+  padding: 7px 4px;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.seat .segments input:checked + span {
+  background: var(--seat);
+  color: white;
+}
+.seat .segments input[value='0']:checked + span {
+  background: #657180;
+}
+.segments input:disabled + span {
+  opacity: 0.35;
+  cursor: default;
+}
+.segments input:focus-visible + span {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
 .custom-rules {
   color: var(--custom);
 }
