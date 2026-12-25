@@ -269,6 +269,73 @@ actionButton.onclick = () => step()
 document.querySelector<HTMLElement>('.row')!.onclick = () => {
   if (!dieButton.disabled) actionButton.click()
 }
+// Holding a manual roll spins the die; the number is still drawn on release.
+const holdMs = 100
+interface Hold {
+  game: Game
+  delay?: number
+  spin?: number
+}
+let hold: Hold | null = null
+const canHold = () =>
+  game.canRoll && !computer() && !over(game) && !dialog.open && !dieButton.disabled
+function startHold() {
+  if (hold || !canHold()) return
+  const current: Hold = { game }
+  hold = current
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  current.delay = window.setTimeout(() => {
+    let face = game.lastRoll || 6
+    dieButton.classList.remove('rolling')
+    dieButton.classList.add('spinning')
+    current.spin = window.setInterval(() => {
+      face = 1 + ((face + Math.floor(Math.random() * 5)) % 6)
+      dieButton.classList.toggle('six', face === 6)
+      dieButton.innerHTML = pips(face)
+      // Wander off center; `translate` composes with the spin's transform.
+      const jitter = () => Math.round((Math.random() - 0.5) * 14)
+      dieButton.style.translate = `${jitter()}px ${jitter()}px`
+    }, 90)
+  }, holdMs)
+}
+function endHold() {
+  const ended = hold
+  hold = null
+  clearTimeout(ended?.delay)
+  clearInterval(ended?.spin)
+  dieButton.classList.remove('spinning')
+  dieButton.style.translate = ''
+  return ended
+}
+function cancelHold() {
+  if (endHold()?.spin) render()
+}
+for (const target of [document.querySelector<HTMLElement>('.row')!, actionButton]) {
+  target.addEventListener('pointerdown', (e) => {
+    if (e.button === 0) startHold()
+  })
+  // A long press must not open the browser's menu.
+  target.addEventListener('contextmenu', (e) => {
+    if (hold) e.preventDefault()
+  })
+}
+// A short press is left to the click handlers. Once spinning, releasing anywhere rolls,
+// and the click that may follow finds the buttons disabled while the die settles.
+window.addEventListener('pointerup', () => {
+  const ended = endHold()
+  if (!ended?.spin) return
+  if (ended.game === game && !dialog.open) step()
+  else render()
+})
+window.addEventListener('pointercancel', cancelHold)
+window.addEventListener('blur', cancelHold)
+document.addEventListener('keyup', (e) => {
+  if (e.key !== ' ' || !hold) return
+  e.preventDefault()
+  const ended = endHold()!
+  if (ended.game === game && !dialog.open) step()
+  else render()
+})
 function render() {
   clearTimeout(timer)
   el('turnCard').classList.remove('remind')
@@ -437,8 +504,17 @@ function render() {
   el('players').querySelector('.current .slot')!.append(actionButton)
 }
 document.addEventListener('keydown', (e) => {
-  if (dialog.open || e.repeat) return
+  if (dialog.open) return
   const key = e.key.toLowerCase()
+  const onBoard =
+    e.target === document.body || e.target === document.querySelector('#board svg')
+  // Space rolls on release, so it can be held like the die.
+  if (key === ' ' && (onBoard || e.target === dieButton || e.target === actionButton) && canHold()) {
+    e.preventDefault()
+    if (!e.repeat) startHold()
+    return
+  }
+  if (e.repeat) return
   if ((e.ctrlKey || e.metaKey) && key === 'z') {
     e.preventDefault()
     button(e.shiftKey ? 'redo' : 'undo').click()
@@ -446,10 +522,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault()
     button('new').click()
   } else if (key === 'h' && !e.ctrlKey && !e.metaKey) button('hint').click()
-  else if (
-    key === ' ' &&
-    (e.target === document.body || e.target === document.querySelector('#board svg'))
-  ) {
+  else if (key === ' ' && onBoard) {
     e.preventDefault()
     button('action').click()
   }
