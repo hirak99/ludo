@@ -3,8 +3,10 @@ import { newGame, play } from '../src/engine/game'
 import { parseSave } from '../src/engine/persistence'
 import { defaults, over, standings } from '../src/engine/types'
 
+const fourSeats = { ...defaults, players: [1, 2, 2, 2] }
+
 it('shows settled Classic places without finishing the last player', () => {
-  const g = newGame(defaults)
+  const g = newGame(fourSeats)
   g.winners = [2, 0]
   g.pegs[2].fill(76)
   g.pegs[0].fill(76)
@@ -39,12 +41,12 @@ it('remembers Continue across a save and shows the podium again on completion', 
 })
 
 it('counts doubles sides, not individual colors', () => {
-  const game = newGame({ ...defaults, rules: { ...defaults.rules, doubles: true, partner: 1 } })
+  const game = newGame({ ...fourSeats, rules: { ...defaults.rules, doubles: true, partner: 1 } })
   expect(standings({ ...game, winners: [0], turn: 2 })).toEqual([0, 2])
 })
 
 it('waits for the last Elimination score', () => {
-  const game = newGame({ ...defaults, rules: { ...defaults.rules, gameType: 2 } })
+  const game = newGame({ ...fourSeats, rules: { ...defaults.rules, gameType: 2 } })
   expect(standings({ ...game, winners: [2, 1, 3] })).toBeNull()
   expect(standings({ ...game, winners: [0, 2, 1, 3] })).toEqual([0, 2, 1, 3])
 })

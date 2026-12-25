@@ -79,7 +79,7 @@ export const defaults: Config = {
     partner: 0,
     doubles: false,
   },
-  players: [1, 2, 2, 2],
+  players: [1, 0, 2, 0],
   blunder: [1000, 1000, 1000, 1000],
   autoRoll: [false, true, true, true],
 }

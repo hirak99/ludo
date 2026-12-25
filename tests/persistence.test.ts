@@ -84,6 +84,7 @@ describe('Ludo311 saves', () => {
 describe('JSON saves', () => {
   const startingGame = (): Game => ({
     ...structuredClone(defaults),
+    players: [1, 2, 2, 2],
     pegs: [[72, 72, 72, 72], [73, 73, 73, 73], [74, 74, 74, 74], [75, 75, 75, 75]],
     kills: [0, 0, 0, 0],
     turn: 0, winners: [], dice: [], canRoll: true, sixes: 0, firstMove: true, lastRoll: 0,
