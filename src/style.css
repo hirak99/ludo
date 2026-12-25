@@ -5,6 +5,7 @@
   color: #192f43;
   --ink: #192f43;
   --muted: #576877;
+  --custom: #7b3fb0;
   --line: #dedcd2;
   --paper: #fffcf4;
   --tint: #f3f0e7;
@@ -159,6 +160,9 @@ aside,
 }
 #turnCard {
   padding-bottom: 10px;
+}
+.custom-rules {
+  color: var(--custom);
 }
 #mode {
   width: 100%;
@@ -647,7 +651,7 @@ p {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #cf3632;
+    background: var(--custom);
   }
   main {
     grid-template-columns: minmax(0, 1fr);
