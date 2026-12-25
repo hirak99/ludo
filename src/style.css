@@ -160,6 +160,27 @@ aside,
 #turnCard {
   padding-bottom: 10px;
 }
+#mode,
+#ruleChanges {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  line-height: 1.5;
+}
+#mode {
+  text-align: left;
+}
+#mode.custom {
+  text-transform: none;
+  letter-spacing: normal;
+}
+#ruleChanges {
+  display: none;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
 #autoplay {
   width: 100%;
   justify-content: space-between;
@@ -616,6 +637,9 @@ p {
   }
   #mobileHelp {
     display: flex;
+  }
+  #ruleChanges:not(:empty) {
+    display: block;
   }
   main {
     grid-template-columns: minmax(0, 1fr);

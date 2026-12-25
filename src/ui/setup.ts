@@ -1,4 +1,4 @@
-import { colors, mate, names, palette, side, type Config } from '../engine/types'
+import { colors, defaults, mate, names, palette, side, type Config } from '../engine/types'
 
 export const dot = (c: number) => `<i class="dot" style="--color:${palette[c]}"></i>`
 const check = (key: string, text: string, on: boolean) =>
@@ -164,6 +164,26 @@ export function readConfig(form: HTMLFormElement, g: Config, prefs?: Preferences
       delay: num('delay'),
     })
   return config
+}
+export function changedRules({ rules: r }: Config) {
+  const base = defaults.rules
+  const bonuses = ['six', 'capture', 'center', 'no-move'].flatMap((label, i) => {
+    const bit = 1 << i
+    const on = !!(r.extraThrows & bit)
+    return on === !!(base.extraThrows & bit) ? [] : [`${on ? 'Bonus' : 'No bonus'} on ${label}`]
+  })
+  return [
+    r.gameType !== base.gameType && 'Elimination',
+    r.totalPegs !== base.totalPegs && `${r.totalPegs} ${r.totalPegs === 1 ? 'peg' : 'pegs'}`,
+    r.pegsOnStart !== base.pegsOnStart && `${r.pegsOnStart} on track at start`,
+    ['', 'Safe: starts only', 'Safe: other stars only', 'No safe stars'][r.ignoreStars],
+    r.jumpDouble && 'Pairs can be jumped',
+    r.killForHome && 'Capture to finish',
+    r.probOfSix !== base.probOfSix && `Six ${r.probOfSix}/120`,
+    ...bonuses,
+    // Without a bonus on six, three in a row cannot happen.
+    r.discard3Sixes !== base.discard3Sixes && !!(r.extraThrows & 1) && 'Three sixes kept',
+  ].filter((item): item is string => !!item)
 }
 export function instructions(g: Config) {
   const r = g.rules

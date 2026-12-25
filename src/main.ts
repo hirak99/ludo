@@ -14,7 +14,7 @@ import { newGame, pass, play, roll } from './engine/game'
 import { chooseMove, legalMoves } from './engine/moves'
 import { parseSave, validateGame } from './engine/persistence'
 import { renderBoard } from './ui/board'
-import { dot, instructions, preferences, readConfig, settings, setup, wireSetup } from './ui/setup'
+import { changedRules, dot, instructions, preferences, readConfig, settings, setup, wireSetup } from './ui/setup'
 import { icon } from './ui/icons'
 import { award, playerName, podium } from './ui/standings'
 import './ui/standings.css'
@@ -121,7 +121,8 @@ button('settings').onclick = () => {
   })
   wireSetup(form, game, false)
 }
-button('help').onclick = button('mobileHelp').onclick = () => modal('How to play', instructions(game))
+for (const id of ['help', 'mobileHelp', 'mode', 'ruleChanges'])
+  button(id).onclick = () => modal('How to play', instructions(game))
 button('autoplay').onclick = () => {
   paused = !paused
   persist()
@@ -290,8 +291,14 @@ function render() {
     prefs.numbers,
     clickBoard,
   )
-  el('mode').textContent =
-    `${r.gameType === 1 ? 'Classic' : 'Elimination'} · ${r.doubles ? 'Doubles' : r.partner ? 'Allies' : seats(game).length + ' players'}`
+  const changes = changedRules(game)
+  const layout = r.doubles ? 'Doubles' : r.partner ? 'Allies' : ''
+  el('mode').textContent = [r.gameType === 1 && 'Classic', layout, ...changes]
+    .filter(Boolean)
+    .join(' · ')
+  el('mode').classList.toggle('custom', changes.length > 0)
+  // Phones hide the line above, so they list only what differs from a standard game.
+  el('ruleChanges').textContent = [layout, ...changes].filter(Boolean).join(' · ')
   button('autoplay').setAttribute('aria-checked', String(!paused))
   el('turnCard').style.setProperty('--active', inks[turn])
   el('turn').textContent = playerName(game, turn) + '’s turn'
