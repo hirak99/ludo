@@ -169,11 +169,16 @@ aside,
   line-height: 1.5;
 }
 #mode {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
   text-align: left;
 }
-#mode.custom {
-  text-transform: none;
+#mode small {
+  font-size: 12px;
+  font-weight: 650;
   letter-spacing: normal;
+  text-transform: none;
 }
 #ruleChanges {
   display: none;

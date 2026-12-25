@@ -293,11 +293,13 @@ function render() {
   )
   const changes = changedRules(game)
   const layout = r.doubles ? 'Doubles' : r.partner ? 'Allies' : ''
-  el('mode').textContent = [r.gameType === 1 && 'Classic', layout, ...changes]
-    .filter(Boolean)
-    .join(' · ')
-  el('mode').classList.toggle('custom', changes.length > 0)
-  // Phones hide the line above, so they list only what differs from a standard game.
+  const type = r.gameType === 1 ? 'Classic' : 'Elimination'
+  // The heading already names the game type.
+  const details = changes.filter((c) => c !== type)
+  el('mode').innerHTML =
+    `<span>${[type, layout].filter(Boolean).join(' · ')}</span>` +
+    (details.length ? `<small>${details.join(' · ')}</small>` : '')
+  // Phones hide the block above, so they list only what differs from a standard game.
   el('ruleChanges').textContent = [layout, ...changes].filter(Boolean).join(' · ')
   button('autoplay').setAttribute('aria-checked', String(!paused))
   el('turnCard').style.setProperty('--active', inks[turn])
