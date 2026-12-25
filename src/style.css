@@ -264,13 +264,22 @@ aside,
 #die:disabled {
   opacity: 1;
 }
+.row:has(#die:enabled) {
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  border-radius: 12px;
+}
 @media (hover: hover) {
-  #die:enabled:hover {
+  .row:has(#die:enabled):hover {
+    background: color-mix(in srgb, var(--active) 7%, transparent);
+  }
+  .row:has(#die:enabled):hover #die {
     border-color: var(--active);
     background: white;
   }
 }
-#die:enabled:active {
+.row:has(#die:enabled):active #die {
   transform: translateY(2px);
   box-shadow: 0 2px 0 #d6d3c9;
 }
@@ -631,7 +640,7 @@ p {
     padding-left: 4px;
   }
   #turnCard:has(#pending button, .next-roll) .row {
-    padding-right: min(31vw, 130px);
+    margin-right: min(31vw, 130px);
   }
   #turn {
     font-size: 18px;
@@ -821,7 +830,7 @@ p {
     height: 60px;
   }
   #turnCard:has(#pending button, .next-roll) .row {
-    padding-right: 94px;
+    margin-right: 94px;
   }
   #pending {
     max-width: 94px;

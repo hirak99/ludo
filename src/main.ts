@@ -250,7 +250,10 @@ function step() {
   }
 }
 actionButton.onclick = step
-dieButton.onclick = () => actionButton.click()
+// The die's own clicks bubble here, so the whole row acts as one tap target.
+document.querySelector<HTMLElement>('.row')!.onclick = () => {
+  if (!dieButton.disabled) actionButton.click()
+}
 function render() {
   clearTimeout(timer)
   el('turnCard').classList.remove('remind')
