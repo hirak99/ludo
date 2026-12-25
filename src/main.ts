@@ -36,6 +36,10 @@ const actionButton = button('action')
 const dieButton = button('die')
 let die = 0
 let reminderTimer: number | undefined
+// The 320ms toss plus a short pause, before a manual roll reaches the hand.
+const settleMs = 650
+// Tied to one game object, so undo, load or new game drops it automatically.
+let settling: { game: Game; dice: number[] } | null = null
 const undo: Game[] = [],
   redo: Game[] = []
 
@@ -226,10 +230,19 @@ button('hint').onclick = () => {
   die = hint.die
   render()
 }
-function step() {
+function step(auto = false) {
   if (standings(game)) return
   if (game.canRoll) {
-    commit(roll(game))
+    const next = roll(game)
+    if (!auto) {
+      settling = { game: next, dice: game.dice }
+      setTimeout(() => {
+        if (settling?.game !== next) return
+        settling = null
+        render()
+      }, settleMs)
+    }
+    commit(next)
     dieButton.classList.remove('rolling')
     void dieButton.offsetWidth
     dieButton.classList.add('rolling')
@@ -251,7 +264,7 @@ function step() {
     if (possible.length === 1) commit(play(game, possible[0]))
   }
 }
-actionButton.onclick = step
+actionButton.onclick = () => step()
 // The die's own clicks bubble here, so the whole row acts as one tap target.
 document.querySelector<HTMLElement>('.row')!.onclick = () => {
   if (!dieButton.disabled) actionButton.click()
@@ -276,13 +289,16 @@ function render() {
   const ai = computer(),
     turn = game.turn,
     r = game.rules
-  const options = moves()
+  // While a roll lands, everything but the die still shows the moment before it.
+  const landing = settling?.game === game
+  const hand = landing ? settling!.dice : game.dice
+  const options = landing ? [] : moves()
   const visible = filteredMoves(options)
   const targets = visible.filter((m) => m.from === selected)
   const autoMove = ai ? prefs.autoComputer : options.length === 1 && prefs.forced
-  const automated = !paused && (game.canRoll ? game.autoRoll[turn] : options.length === 0 || autoMove)
-  if (automated && !dialog.open) timer = window.setTimeout(step, prefs.delay)
-  el('board').inert = ai || automated
+  const automated = !landing && !paused && (game.canRoll ? game.autoRoll[turn] : options.length === 0 || autoMove)
+  if (automated && !dialog.open) timer = window.setTimeout(() => step(true), prefs.delay)
+  el('board').inert = landing || ai || automated
   renderBoard(
     el('board'),
     game,
@@ -307,9 +323,10 @@ function render() {
   button('autoplay').setAttribute('aria-checked', String(!paused))
   el('turnCard').style.setProperty('--active', inks[turn])
   el('turn').textContent = playerName(game, turn) + '’s turn'
-  const bonus = game.canRoll && (game.dice.length > 0 || !game.firstMove || !!game.reroll)
+  const bonus = !landing && game.canRoll && (game.dice.length > 0 || !game.firstMove || !!game.reroll)
   el('turnCard').classList.toggle('bonus', bonus)
   function nextAction(): [string, string] {
+    if (landing) return ['Rolling…', 'Rolling…']
     if (bonus) {
       const reason = game.reroll === 'discard' ? 'Three sixes discarded.' : 'Bonus roll!'
       const instruction = automated
@@ -349,7 +366,6 @@ function render() {
     return [multiple ? 'Select a peg or a die.' : 'Select a highlighted peg.', 'Select peg']
   }
   // Emphasis follows the phase, for computer turns and auto-play too.
-  el('turnCard').classList.toggle('to-roll', game.canRoll)
   el('turnCard').classList.toggle('moving', !game.canRoll && options.length > 0)
   const [message, action] = nextAction()
   el('prompt').textContent = message
@@ -357,14 +373,14 @@ function render() {
   dieButton.classList.toggle('six', !game.lastRoll || game.lastRoll === 6)
   dieButton.innerHTML = pips(game.lastRoll || 6)
   // Never use a tap on the die to accept a hint or choose between legal moves.
-  dieButton.disabled = automated || options.length > 1
+  dieButton.disabled = landing || automated || options.length > 1
   const face = game.lastRoll ? `Last roll: ${game.lastRoll}` : 'Die'
   dieButton.title = dieButton.disabled ? face : `${action} · ${face}`
   dieButton.setAttribute('aria-label', dieButton.title)
-  el('pending').innerHTML = `<span>${game.dice.length || bonus ? 'In hand' : 'In hand　—'}</span>`
-  for (const value of new Set(game.dice)) {
+  el('pending').innerHTML = `<span>${hand.length || bonus ? 'In hand' : 'In hand　—'}</span>`
+  for (const value of new Set(hand)) {
     const b = document.createElement('button')
-    const count = game.dice.filter((d) => d === value).length
+    const count = hand.filter((d) => d === value).length
     b.innerHTML = miniDie(value) + (count > 1 ? `×${count}` : '')
     const label = `Roll ${value}${count > 1 ? ` × ${count}` : ''}`
     b.setAttribute('aria-label', label)
@@ -376,7 +392,7 @@ function render() {
     // Grey only rolls that cannot be used, not ones that are merely waiting.
     b.classList.toggle(
       'unusable',
-      !game.canRoll && !options.some((m) => m.die === value && (selected === null || m.from === selected)),
+      !landing && !game.canRoll && !options.some((m) => m.die === value && (selected === null || m.from === selected)),
     )
     b.setAttribute('aria-pressed', String(value === die))
     b.onclick = () => {
@@ -393,8 +409,8 @@ function render() {
     pending.insertAdjacentHTML('beforeend', '<i class="next-roll" aria-hidden="true">?</i>')
     pending.scrollLeft = pending.scrollWidth
   }
-  actionButton.disabled = automated || (!ai && !hint && options.length > 1 && targets.length !== 1)
-  button('hint').disabled = ai || automated || !options.length
+  actionButton.disabled = landing || automated || (!ai && !hint && options.length > 1 && targets.length !== 1)
+  button('hint').disabled = landing || ai || automated || !options.length
   el('players').classList.toggle('doubles', r.doubles)
   el('players').innerHTML = seats(game)
     .map((c) => {
