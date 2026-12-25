@@ -160,8 +160,7 @@ aside,
 #turnCard {
   padding-bottom: 10px;
 }
-#mode,
-#ruleChanges {
+#mode {
   width: 100%;
   min-height: 0;
   padding: 0;
@@ -179,12 +178,6 @@ aside,
   font-weight: 650;
   letter-spacing: normal;
   text-transform: none;
-}
-#ruleChanges {
-  display: none;
-  padding: 6px 8px;
-  font-size: 12px;
-  color: var(--muted);
 }
 #autoplay {
   width: 100%;
@@ -643,8 +636,18 @@ p {
   #mobileHelp {
     display: flex;
   }
-  #ruleChanges:not(:empty) {
-    display: block;
+  #mobileHelp.custom {
+    position: relative;
+  }
+  #mobileHelp.custom::after {
+    content: '';
+    position: absolute;
+    top: 7px;
+    right: 3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #cf3632;
   }
   main {
     grid-template-columns: minmax(0, 1fr);

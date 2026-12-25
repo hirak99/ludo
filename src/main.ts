@@ -14,7 +14,7 @@ import { newGame, pass, play, roll } from './engine/game'
 import { chooseMove, legalMoves } from './engine/moves'
 import { parseSave, validateGame } from './engine/persistence'
 import { renderBoard } from './ui/board'
-import { changedRules, dot, instructions, preferences, readConfig, settings, setup, wireSetup } from './ui/setup'
+import { changedRules, customRules, dot, instructions, preferences, readConfig, settings, setup, wireSetup } from './ui/setup'
 import { icon } from './ui/icons'
 import { award, playerName, podium } from './ui/standings'
 import './ui/standings.css'
@@ -121,7 +121,7 @@ button('settings').onclick = () => {
   })
   wireSetup(form, game, false)
 }
-for (const id of ['help', 'mobileHelp', 'mode', 'ruleChanges'])
+for (const id of ['help', 'mobileHelp', 'mode'])
   button(id).onclick = () => modal('How to play', instructions(game))
 button('autoplay').onclick = () => {
   paused = !paused
@@ -299,8 +299,10 @@ function render() {
   el('mode').innerHTML =
     `<span>${[type, layout].filter(Boolean).join(' · ')}</span>` +
     (details.length ? `<small>${details.join(' · ')}</small>` : '')
-  // Phones hide the block above, so they list only what differs from a standard game.
-  el('ruleChanges').textContent = [layout, ...changes].filter(Boolean).join(' · ')
+  // Phones hide the block above, so a dot on their help button flags custom rules.
+  const custom = customRules(game).length > 0
+  button('mobileHelp').classList.toggle('custom', custom)
+  button('mobileHelp').setAttribute('aria-label', custom ? 'How to play · Custom rules' : 'How to play')
   button('autoplay').setAttribute('aria-checked', String(!paused))
   el('turnCard').style.setProperty('--active', inks[turn])
   el('turn').textContent = playerName(game, turn) + '’s turn'
