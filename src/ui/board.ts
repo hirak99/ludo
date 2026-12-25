@@ -185,11 +185,15 @@ function pieces(id: string, placed: Map<string, Placement>): string {
   }).join('')
 }
 
-function labels(groups: Peg[][], numbers: boolean): string {
+function squareNumbers(): string {
+  return rects.map(({ x, y }, position) =>
+    `<text x="${x + 2.3}" y="${y + 7.8}" class="ludo-number">${position}</text>`).join('')
+}
+
+function counts(groups: Peg[][]): string {
   return rects.map(({ x, y, w }, position) => {
     const count = groups[position].length
-    return `${numbers ? `<text x="${x + 2.3}" y="${y + 7.8}" class="ludo-number">${position}</text>` : ''}
-      ${position < 72 && count > 1 ? `<g transform="translate(${x + w - 3} ${y + 4.5})">
+    return `${position < 72 && count > 1 ? `<g transform="translate(${x + w - 3} ${y + 4.5})">
         <rect x="${count > 9 ? -5.4 : -4.3}" y="-4.2" width="${count > 9 ? 10.8 : 8.6}" height="8.4" rx="4.2" fill="${ink}" stroke="${paper}" stroke-width=".75"/>
         <text y="2.25" text-anchor="middle" class="ludo-count">${count}</text>
       </g>` : ''}`
@@ -321,7 +325,7 @@ export function renderBoard(
       <rect x="-2" y="-2" width="412" height="412" rx="13" fill="url(#${id}-print)"/>
       <rect x=".2" y=".2" width="407.6" height="407.6" rx="11" fill="none" stroke="${ink}" stroke-opacity=".28" stroke-width=".7"/>
       ${colors.map(c => yard(id, c)).join('')}${track(id, game)}${directions()}${finish()}
-      ${pieces(id, pegs)}${labels(groups, numbers)}
+      ${numbers ? squareNumbers() : ''}${pieces(id, pegs)}${counts(groups)}
     </g>
     ${controls(groups, sources, selected, targets, game.turn)}`
 
