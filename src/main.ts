@@ -348,6 +348,9 @@ function render() {
     const multiple = new Set(options.map((m) => m.die)).size > 1
     return [multiple ? 'Select a peg or a die.' : 'Select a highlighted peg.', 'Select peg']
   }
+  // Emphasis follows the phase, for computer turns and auto-play too.
+  el('turnCard').classList.toggle('to-roll', game.canRoll)
+  el('turnCard').classList.toggle('moving', !game.canRoll && options.length > 0)
   const [message, action] = nextAction()
   el('prompt').textContent = message
   actionButton.textContent = action
@@ -370,6 +373,11 @@ function render() {
       ai ||
       automated ||
       !options.some((m) => m.die === value && (selected === null || m.from === selected))
+    // Grey only rolls that cannot be used, not ones that are merely waiting.
+    b.classList.toggle(
+      'unusable',
+      !game.canRoll && !options.some((m) => m.die === value && (selected === null || m.from === selected)),
+    )
     b.setAttribute('aria-pressed', String(value === die))
     b.onclick = () => {
       const keyboard = b.matches(':focus-visible')

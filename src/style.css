@@ -432,14 +432,52 @@ aside,
 #pending button {
   flex: none;
 }
-#pending button:disabled {
+#pending button.unusable {
   opacity: 0.45;
+}
+#pending button:disabled:not(.unusable) {
+  opacity: 1;
 }
 #pending [aria-pressed='true']:disabled {
   opacity: 0.9;
 }
 #pending button:enabled:hover {
   border-color: var(--active);
+}
+#die,
+#pending {
+  --emphasis: 200ms ease-out;
+}
+#pending {
+  width: max-content;
+  max-width: 100%;
+  transform-origin: left center;
+  /* Room for the glow, which the scroll container would otherwise clip. */
+  padding-inline: 6px;
+  margin-inline: -6px;
+}
+.to-roll #die,
+.moving #pending button:not(.unusable) {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--active) 35%, transparent),
+    0 0 5px 1px color-mix(in srgb, var(--active) 35%, transparent);
+}
+/* `scale` composes with the transforms used for pressing and rolling. */
+.moving #die {
+  scale: 0.8;
+  opacity: 0.35;
+}
+.moving #pending {
+  max-width: calc(100% / 1.4);
+  scale: 1.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #die,
+  #pending {
+    transition:
+      scale var(--emphasis),
+      opacity var(--emphasis);
+  }
 }
 .option {
   flex-wrap: wrap;
@@ -451,8 +489,8 @@ aside,
   padding: 4px;
 }
 #pending [aria-pressed='true'] {
-  color: white;
-  background: var(--ink);
+  border-color: var(--active);
+  background: color-mix(in srgb, var(--active) 28%, transparent);
 }
 #scores {
   border-block: 1px solid var(--line);
@@ -786,6 +824,13 @@ p {
     max-width: min(31vw, 130px);
     gap: 4px;
   }
+  #pending {
+    transform-origin: right center;
+  }
+  .moving #pending {
+    max-width: min(31vw, 130px);
+    scale: 1.25;
+  }
   #pending #action {
     width: 90px;
   }
@@ -961,6 +1006,9 @@ p {
   }
   #turnCard:has(#pending button, .next-roll) .row {
     margin-right: 94px;
+  }
+  .moving #pending {
+    max-width: 124px;
   }
   #pending {
     max-width: 94px;
