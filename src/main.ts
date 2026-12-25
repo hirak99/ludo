@@ -401,7 +401,9 @@ function render() {
       const state = c === turn ? 'current' : placed ? `place-${rank + 1}` : ''
       const other = mate(game, c)
       const name = r.doubles
-        ? [c, other].map((i) => `<span style="color:${inks[i]}">${names[i]}</span>`).join(' + ')
+        ? [c, other]
+            .map((i) => `<span style="color:${inks[i]}">${names[i]}</span>`)
+            .join(`<span style="color:${inks[c]}"> + </span>`)
         : names[c]
       return `<div class="player ${r.doubles ? 'pair' : ''} ${state}" style="--color:${palette[c]}; --color2:${palette[other]}; --yard:${names[c]}">
         ${r.doubles ? pairDot(c, other) : dot(c)}<div><b>${name}</b><small>${label}</small></div>
