@@ -1,6 +1,8 @@
 import { colors, defaults, mate, names, palette, side, type Config } from '../engine/types'
 
 export const dot = (c: number) => `<i class="dot" style="--color:${palette[c]}"></i>`
+export const pairDot = (c: number, other: number) =>
+  `<i class="dot pair" style="--color:${palette[c]}; --color2:${palette[other]}"></i>`
 const check = (key: string, text: string, on: boolean) =>
   `<label class="check"><input type="checkbox" name="${key}" ${on ? 'checked' : ''}>${text}</label>`
 function select(key: string, label: string, value: number, choices: string[]) {
@@ -107,7 +109,9 @@ export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
       group.hidden = hidden
       const name = names[c] + (mode === 2 ? ' + ' + names[other] : '')
       group.querySelector('span')!.textContent = name
-      player.previousElementSibling!.innerHTML = dot(c) + name
+      const marker = mode === 2 ? pairDot(c, other) : dot(c)
+      group.querySelector('.dot')!.outerHTML = marker
+      player.previousElementSibling!.innerHTML = marker + name
       player.options[0].disabled = !!mode || !fresh
       if (mode && !+player.value) player.value = '2'
     }

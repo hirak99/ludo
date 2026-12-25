@@ -1,6 +1,7 @@
 import {
   defaults,
   inks,
+  mate,
   names,
   over,
   palette,
@@ -14,7 +15,7 @@ import { newGame, pass, play, roll } from './engine/game'
 import { chooseMove, legalMoves } from './engine/moves'
 import { parseSave, validateGame } from './engine/persistence'
 import { renderBoard } from './ui/board'
-import { changedRules, customRules, dot, instructions, preferences, readConfig, settings, setup, wireSetup } from './ui/setup'
+import { changedRules, customRules, dot, instructions, pairDot, preferences, readConfig, settings, setup, wireSetup } from './ui/setup'
 import { icon } from './ui/icons'
 import { award, playerName, podium } from './ui/standings'
 import './ui/standings.css'
@@ -398,8 +399,12 @@ function render() {
       const placed = rank >= 0 && r.gameType === 1
       const result = placed ? award(rank) : rank >= 0 ? 'Finished' : ''
       const state = c === turn ? 'current' : placed ? `place-${rank + 1}` : ''
-      return `<div class="player ${state}" style="--color:${palette[c]}; --yard:${names[c]}">
-        ${dot(c)}<div><b>${playerName(game, c)}</b><small>${label}</small></div>
+      const other = mate(game, c)
+      const name = r.doubles
+        ? [c, other].map((i) => `<span style="color:${inks[i]}">${names[i]}</span>`).join(' + ')
+        : names[c]
+      return `<div class="player ${r.doubles ? 'pair' : ''} ${state}" style="--color:${palette[c]}; --color2:${palette[other]}; --yard:${names[c]}">
+        ${r.doubles ? pairDot(c, other) : dot(c)}<div><b>${name}</b><small>${label}</small></div>
         <div class="slot">${result}</div><strong aria-label="Pegs home: ${count}">${count} / ${r.totalPegs * (r.doubles ? 2 : 1)}</strong></div>`
     })
     .join('')

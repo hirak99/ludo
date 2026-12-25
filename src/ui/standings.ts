@@ -1,5 +1,5 @@
-import { names, side, type Game } from '../engine/types'
-import { dot } from './setup'
+import { mate, names, side, type Game } from '../engine/types'
+import { dot, pairDot } from './setup'
 
 const trophy = `<svg class="award cup" aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="#86520c" stroke-width="1.4" stroke-linejoin="round">
   <path d="M14 10H4Q4 25 17 25M34 10H44Q44 25 31 25" stroke="#ba7719" stroke-width="3"/>
@@ -27,7 +27,7 @@ export function playerName(g: Game, c: number) {
 }
 
 export function podium(g: Game, places: number[], finished: boolean) {
-  const label = (c: number) => `<b>${dot(c)}${playerName(g, c)}</b>`
+  const label = (c: number) => `<b>${g.rules.doubles ? pairDot(c, mate(g, c)) : dot(c)}${playerName(g, c)}</b>`
   const blocks = places
     .slice(0, 3)
     .map(
