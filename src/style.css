@@ -472,16 +472,6 @@ aside,
     inset 4px 0 0 var(--color),
     inset -4px 0 0 var(--color2);
 }
-.player.pair #action:not(:disabled) {
-  background: linear-gradient(90deg, var(--color) 15%, var(--color2) 85%);
-}
-.player.pair #action:disabled {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--color) 18%, transparent) 15%,
-    color-mix(in srgb, var(--color2) 18%, transparent) 85%
-  );
-}
 .player.current .dot.pair {
   position: relative;
   outline: none;
