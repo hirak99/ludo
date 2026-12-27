@@ -1,7 +1,14 @@
 #!/bin/bash
 # Read-only. On the server:  sudo bash /opt/ludo/current/status.sh
 # From a checkout:  ssh arnab@SERVER sudo bash -s < deploy/status.sh
+# Sourcing would apply "exit on error" to your login shell and close it on a failure.
+if [[ -n ${BASH_SOURCE[0]:-} && ${BASH_SOURCE[0]} != "$0" ]]; then
+  echo "Don't source this. Run: sudo bash ${BASH_SOURCE[0]}" >&2
+  return 1
+fi
 set -euo pipefail
+# The room database is private to the service account.
+if ((EUID)); then exec sudo bash "$0"; fi
 echo "Service:     $(systemctl is-active ludo || true)"
 echo "Connections: $(ss -Htn state established '( sport = :8787 )' | wc -l)"
 python3 -I - <<'PY'
