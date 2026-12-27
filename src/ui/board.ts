@@ -326,7 +326,7 @@ function currentPlacements(state: BoardState): Map<string, Point> {
   return positions
 }
 
-function animatePieces(state: BoardState, positions: Map<string, Point>): void {
+function animatePieces(state: BoardState, positions: Map<string, Point>, slide: number): void {
   state.svg.querySelectorAll<SVGGraphicsElement>('[data-peg]').forEach(mark => {
     const key = mark.dataset.peg!
     const next = state.pegs.get(key)!
@@ -338,14 +338,14 @@ function animatePieces(state: BoardState, positions: Map<string, Point>): void {
     const animation = mark.animate([
       { transform: `translate(${dx}px, ${dy}px)` },
       { transform: 'translate(0px, 0px)' },
-    ], { duration: Math.min(410, 140 + distance), easing: 'cubic-bezier(.22,.75,.30,1)' })
+    ], { duration: slide * Math.min(410, 140 + distance), easing: 'cubic-bezier(.22,.75,.30,1)' })
     state.flights.set(key, { mark, animation })
   })
 }
 
 export function renderBoard(
   host: HTMLElement, game: Game, sources: Move[], selected: number | null,
-  targets: Move[], numbers: boolean, trail: TrailStep[], onClick: (position: number) => void,
+  targets: Move[], numbers: boolean, trail: TrailStep[], slide: number, onClick: (position: number) => void,
 ): void {
   const previous = boards.get(host)
   const id = previous?.id ?? `ludo-board-${++boardId}`
@@ -390,7 +390,7 @@ export function renderBoard(
   host.replaceChildren(svg)
   previous?.flights.forEach(flight => flight.animation.cancel())
   boards.set(host, state)
-  if (from) animatePieces(state, from)
+  if (from) animatePieces(state, from, slide)
   if (hadFocus) {
     const nextFocus = (focused == null ? null : svg.querySelector<SVGGElement>(`.ludo-action[data-position="${focused}"]`))
       ?? svg.querySelector<SVGGElement>('.ludo-action') ?? svg

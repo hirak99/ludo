@@ -16,7 +16,7 @@ import { chooseMove, legalMoves } from './engine/moves'
 import { traceMove, type TrailStep } from './engine/trail'
 import { parseSave, validateGame } from './engine/persistence'
 import { renderBoard } from './ui/board'
-import { changedRules, customRules, dot, instructions, pairDot, preferences, readConfig, settings, setup, wireSetup } from './ui/setup'
+import { changedRules, customRules, dot, instructions, pairDot, preferences, readConfig, settings, setup, speedFor, wireSetup } from './ui/setup'
 import { icon } from './ui/icons'
 import { award, playerName, podium } from './ui/standings'
 import './ui/standings.css'
@@ -56,8 +56,7 @@ function restore() {
     paused = !!saved.paused
     for (const key of ['numbers', 'forced', 'autoComputer'] as const)
       if (typeof saved.prefs?.[key] === 'boolean') prefs[key] = saved.prefs[key]
-    if (Number.isInteger(saved.prefs?.delay) && saved.prefs.delay >= 100 && saved.prefs.delay <= 5000)
-      prefs.delay = saved.prefs.delay
+    if (Number.isInteger(saved.prefs?.delay)) prefs.delay = speedFor(saved.prefs.delay).delay
   } catch {
     el('status').textContent = 'Could not restore the previous game.'
   }
@@ -352,6 +351,7 @@ document.addEventListener('keyup', (e) => {
 function render() {
   clearTimeout(timer)
   el('turnCard').classList.remove('remind')
+  const { slide } = speedFor(prefs.delay)
   const places = standings(game)
   el('results').hidden = !places
   el('turnCard').hidden = !!places
@@ -360,7 +360,7 @@ function render() {
   if (places) {
     // Suspend timers without changing the player's Auto-play preference.
     el('board').inert = true
-    renderBoard(el('board'), game, [], null, [], prefs.numbers, trail, clickBoard)
+    renderBoard(el('board'), game, [], null, [], prefs.numbers, trail, slide, clickBoard)
     actionButton.disabled = dieButton.disabled = button('hint').disabled = true
     button('continue').hidden = over(game)
     el('podium').innerHTML = podium(game, places, over(game))
@@ -387,6 +387,7 @@ function render() {
     preview ? [preview] : hint ? [hint] : targets,
     prefs.numbers,
     trail,
+    slide,
     clickBoard,
   )
   const changes = changedRules(game)

@@ -17,6 +17,18 @@ function pegOptions(min: number, max: number, selected: number) {
 function number(key: string, label: string, value: number, min: number, max: number) {
   return `<label class="control">${label}<input name="${key}" type="number" min="${min}" max="${max}" value="${value}" required></label>`
 }
+// The pause before each automatic action, and how much longer pegs take to slide.
+const speeds = [
+  { label: 'Normal', delay: 650, slide: 1 },
+  { label: 'Slow', delay: 1300, slide: 2 },
+  { label: 'Slower', delay: 2200, slide: 3 },
+]
+/** Match any saved pause, including older custom ones, to the nearest speed. */
+export function speedFor(delay: number) {
+  return speeds.reduce((best, speed) =>
+    Math.abs(speed.delay - delay) < Math.abs(best.delay - delay) ? speed : best,
+  )
+}
 export interface Preferences {
   numbers: boolean
   forced: boolean
@@ -28,7 +40,7 @@ export const preferences: Preferences = { numbers: false, forced: false, autoCom
 export function settings(g: Config, prefs: Preferences) {
   return `${check('numbers', 'Show board numbers', prefs.numbers)}${check('forced', 'Play the only legal human move automatically', prefs.forced)}
     ${check('computer', 'Play computer moves automatically', prefs.autoComputer)}
-    ${number('delay', 'Pause between actions (ms)', prefs.delay, 100, 5000)}
+    ${speedPicker(prefs.delay)}
     <details open><summary>Roll automatically</summary>${colors
       .filter((c) => g.players[c] && side(g, c) === c)
       .map((c) => check(`auto${c}`, names[c], g.autoRoll[c]))
@@ -45,13 +57,21 @@ function strengthSlider(c: number, blunder: number) {
     <input id="skill${c}" name="skill${c}" type="range" min="100" max="${maxStrength}" step="50" value="${value}">
   </div>`
 }
-function seatPicker(c: number, value: number) {
-  const choices = ['Off', 'Human', 'Computer']
+function segments(name: string, value: number, choices: [string, number][]) {
+  return choices
     .map(
-      (label, i) =>
-        `<label><input type="radio" name="player${c}" value="${i}" ${i === value ? 'checked' : ''}><span>${label}</span></label>`,
+      ([label, v]) =>
+        `<label><input type="radio" name="${name}" value="${v}" ${v === value ? 'checked' : ''}><span>${label}</span></label>`,
     )
     .join('')
+}
+function speedPicker(delay: number) {
+  const choices = segments('delay', speedFor(delay).delay, speeds.map((s) => [s.label, s.delay]))
+  return `<div class="control seat" role="radiogroup" aria-label="Game speed" style="--seat:var(--ink)">
+    <span class="seat-name">Game speed</span><span class="segments">${choices}</span></div>`
+}
+function seatPicker(c: number, value: number) {
+  const choices = segments(`player${c}`, value, [['Off', 0], ['Human', 1], ['Computer', 2]])
   return `<div class="control seat" data-seat="${c}" role="radiogroup" aria-label="${names[c]}" style="--seat:${inks[c]}">
     <span class="seat-name">${dot(c)}${names[c]}</span><span class="segments">${choices}</span></div>`
 }
