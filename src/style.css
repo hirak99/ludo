@@ -657,6 +657,33 @@ body:has(dialog[open]) {
   justify-content: flex-end;
   border-top: 1px solid var(--line);
 }
+.connection-note:empty {
+  display: none;
+}
+.connection-note {
+  margin: 8px 0;
+  color: #ab302a;
+  overflow-wrap: anywhere;
+}
+form > .connection-note {
+  padding-inline: 22px;
+}
+[data-connection='ready']::before,
+[data-connection='failed']::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: #168364;
+}
+.primary[data-connection='ready']::before {
+  background: #80dbaf;
+}
+[data-connection='failed']::before {
+  background: #e06656;
+}
 #error {
   color: #ab302a;
   padding-inline: 22px;

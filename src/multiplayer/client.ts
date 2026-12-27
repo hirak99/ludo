@@ -1,6 +1,7 @@
 import { defaults, names, seats, mate, type Config } from '../engine/types'
 import { setup, wireSetup, readConfig, readOnlineSeat, dot } from '../ui/setup'
 import type { Command, Reply, Snapshot } from './protocol'
+import { connectionMessage, monitor, roomsUrl } from './health'
 
 const byId = (id: string) => document.getElementById(id)!
 const form = byId('form') as HTMLFormElement
@@ -25,6 +26,7 @@ export class Online {
   private id = location.hash.slice(6)
   private socket?: WebSocket
   private pending?: Command
+  private availability?: ReturnType<typeof monitor>
   private error = ''
   constructor(
     private display: (state: Snapshot) => void,
@@ -72,10 +74,13 @@ export class Online {
             seat: readOnlineSeat(form),
             delay,
           }
+          if (!this.availability?.begin()) return
+          byId('error').textContent = ''
           this.connect()
         },
       )
       wireSetup(form, config, true)
+      this.availability = monitor(form.querySelector<HTMLButtonElement>('#buttons .primary')!, true)
     } else {
       this.panel('Joining room', '<p>Connecting…</p>')
       this.connect()
@@ -228,9 +233,22 @@ export class Online {
   }
   private connect() {
     if (this.socket && this.socket.readyState < 2) return
-    const socket = (this.socket = new WebSocket(
-      import.meta.env.VITE_ROOMS_URL || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`,
-    ))
+    let socket: WebSocket
+    try {
+      socket = this.socket = new WebSocket(roomsUrl())
+    } catch {
+      if (this.availability) this.availability.reset()
+      else byId('error').textContent = connectionMessage()
+      return
+    }
+    const timeout = window.setTimeout(() => {
+      if (this.socket !== socket) return
+      if (this.availability) {
+        this.socket = undefined
+        this.availability.reset('timeout')
+      }
+      socket.close()
+    }, 5000)
     socket.onopen = () => {
       if (this.id)
         this.send({
@@ -241,11 +259,16 @@ export class Online {
       else if (this.pending) this.send(this.pending)
     }
     socket.onclose = (event) => {
+      clearTimeout(timeout)
       if (socket !== this.socket) return
+      if (this.availability) {
+        this.availability.reset()
+        return
+      }
       this.busy = true
       byId('status').textContent = 'Disconnected'
       if (this.state?.started) this.refresh()
-      else byId('error').textContent = this.id ? 'Reconnecting…' : 'Connection failed. Try again.'
+      else byId('error').textContent = `${connectionMessage()} Retrying…`
       if (event.code >= 4000 || event.code === 1008) {
         if (event.code === 4002) {
           localStorage.removeItem('ludo.room.' + this.id)
@@ -260,8 +283,12 @@ export class Online {
       if (this.id) setTimeout(() => this.connect(), 1500)
     }
     socket.onmessage = (e) => {
+      clearTimeout(timeout)
+      if (socket !== this.socket) return
       const reply: Reply = JSON.parse(e.data)
       if (reply.type === 'credentials') {
+        this.availability?.stop()
+        this.availability = undefined
         this.id = reply.id
         localStorage.setItem('ludo.room.' + this.id, JSON.stringify(reply.credentials))
         history.replaceState(null, '', '#room=' + this.id)
@@ -269,6 +296,7 @@ export class Online {
         this.error = reply.message
         byId('error').textContent = this.error
         if (!this.id) {
+          this.availability?.reset('ready')
           this.socket = undefined
           socket.close()
         }

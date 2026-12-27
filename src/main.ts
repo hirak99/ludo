@@ -21,6 +21,7 @@ import { icon } from './ui/icons'
 import { award, playerName, podium } from './ui/standings'
 import './ui/standings.css'
 import { navigate, Online } from './multiplayer/client'
+import { monitor } from './multiplayer/health'
 
 const multiplayer = !!(import.meta.env.VITE_ROOMS_URL || import.meta.env.VITE_MULTIPLAYER)
 let online: Online | undefined
@@ -136,7 +137,11 @@ button('close').onclick = () => dialog.close()
 button('new').onclick = () => {
   const link = multiplayer ? '<button type="button" class="option" id="online">Create online game</button>' : ''
   modal('New game', link + setup(game), 'Start game', () => start(newGame(readConfig(form, game))))
-  if (multiplayer) button('online').onclick = () => navigate('#online')
+  if (multiplayer) {
+    const create = button('online')
+    monitor(create)
+    create.onclick = () => navigate('#online')
+  }
   wireSetup(form, game, true)
 }
 button('settings').onclick = () => {
