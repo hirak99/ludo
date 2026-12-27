@@ -12,13 +12,13 @@ npm run build:server
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 # Only these regular files cross the deployment boundary. No checkout recursion.
-files=(build/server.cjs deploy/ludo.service node_modules/ws/LICENSE Copying.txt)
+files=(build/server.cjs deploy/ludo.service deploy/status.sh node_modules/ws/LICENSE Copying.txt)
 for file in "${files[@]}"; do
   [[ -f $file && ! -L $file ]] || exit 1
   install -m 644 "$file" "$stage/"
 done
 cd "$stage"
-sha256sum server.cjs ludo.service LICENSE Copying.txt > SHA256SUMS
+sha256sum server.cjs ludo.service status.sh LICENSE Copying.txt > SHA256SUMS
 sha256sum -c SHA256SUMS
 release=$(sha256sum SHA256SUMS | cut -d' ' -f1)
 echo "Release $release"
@@ -26,7 +26,7 @@ if [[ $# == 0 ]]; then exit 0; fi
 
 # The target account needs non-interactive sudo. Never forward the local agent.
 ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ForwardAgent=no -o ClearAllForwardings=yes -o ControlPath=none)
-tar -cf - server.cjs ludo.service LICENSE Copying.txt SHA256SUMS | ssh "${ssh_opts[@]}" "$2" "sudo -n bash -ec '
+tar -cf - server.cjs ludo.service status.sh LICENSE Copying.txt SHA256SUMS | ssh "${ssh_opts[@]}" "$2" "sudo -n bash -ec '
   test -x /opt/ludo/runtime/node
   test -s /etc/ludo/server.env
   cd /opt/ludo/releases

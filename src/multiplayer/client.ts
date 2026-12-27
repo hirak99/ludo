@@ -1,6 +1,7 @@
 import { defaults, names, seats, mate, type Config } from '../engine/types'
 import { setup, wireSetup, readConfig, readOnlineSeat, dot } from '../ui/setup'
 import type { Command, Reply, Snapshot } from './protocol'
+import { reactions } from './reactions'
 import { connectionMessage, monitor, roomsUrl } from './health'
 
 const byId = (id: string) => document.getElementById(id)!
@@ -28,6 +29,7 @@ export class Online {
   private pending?: Command
   private availability?: ReturnType<typeof monitor>
   private error = ''
+  private reactions?: ReturnType<typeof reactions>
   constructor(
     private display: (state: Snapshot) => void,
     private spin: () => void,
@@ -51,6 +53,7 @@ export class Online {
     ])
       byId(id).hidden = true
     byId('new').textContent = 'Leave room'
+    this.reactions = reactions((id) => this.send({ type: 'react', id }))
     const manage = document.createElement('button')
     manage.id = 'manageSeats'
     manage.hidden = true
@@ -73,6 +76,7 @@ export class Online {
             name: rememberName(),
             seat: readOnlineSeat(form),
             delay,
+            reactions: true,
           }
           if (!this.availability?.begin()) return
           byId('error').textContent = ''
@@ -229,7 +233,7 @@ export class Online {
   send(cmd: Command) {
     if (this.socket?.readyState !== WebSocket.OPEN) return
     this.socket.send(JSON.stringify(cmd))
-    if (cmd.type !== 'press') this.busy = true
+    if (cmd.type !== 'press' && cmd.type !== 'react') this.busy = true
   }
   private connect() {
     if (this.socket && this.socket.readyState < 2) return
@@ -254,6 +258,7 @@ export class Online {
         this.send({
           type: 'enter',
           id: this.id,
+          reactions: true,
           credentials: JSON.parse(localStorage.getItem('ludo.room.' + this.id) ?? 'null'),
         })
       else if (this.pending) this.send(this.pending)
@@ -312,6 +317,9 @@ export class Online {
           this.refresh()
         }
       } else if (reply.type === 'spin') this.spin()
+      else if (reply.type === 'react') {
+        if (this.state) this.reactions!.show(this.state, reply.seat, reply.id)
+      }
       else {
         const previous = this.state
         this.state = reply
@@ -327,6 +335,7 @@ export class Online {
           }
           this.updatePresence(reply)
           this.display(reply)
+          this.reactions!.update(reply)
           if (reply.spinning) this.spin()
         }
         this.error = ''

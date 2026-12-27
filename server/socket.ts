@@ -2,6 +2,7 @@ import { WebSocket, WebSocketServer } from 'ws'
 import type { IncomingMessage, Server } from 'node:http'
 import { isIP } from 'node:net'
 import type { Command, Reply } from '../src/multiplayer/protocol'
+import { presets, throttle } from '../src/multiplayer/presets'
 import { Room } from './room'
 import { Storage } from './storage'
 
@@ -12,6 +13,9 @@ function send(peer: WebSocket, data: Reply) {
 
 class Channel {
   peers = new Map<WebSocket, number | null>()
+  // Pages opened before reactions existed would mistake one for a game snapshot.
+  reactive = new WeakSet<WebSocket>()
+  private allowances: Record<number, () => boolean> = {}
   timer?: NodeJS.Timeout
   closed = false
   private presence = ''
@@ -53,6 +57,12 @@ class Channel {
     if (key === this.presence) return
     this.presence = key
     for (const peer of this.peers.keys()) send(peer, { type: 'presence', ...presence })
+  }
+  react(seat: number, id: number) {
+    // Per seat, so extra tabs don't add to it. Extras are dropped, not punished.
+    if (!(this.allowances[seat] ??= throttle(8))()) return
+    for (const peer of this.peers.keys())
+      if (this.reactive.has(peer)) send(peer, { type: 'react', seat, id })
   }
   schedule() {
     clearTimeout(this.timer)
@@ -197,6 +207,7 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
             rooms.set(room.id, channel)
             seat = cmd.seat
             channel.peers.set(peer, seat)
+            if (cmd.reactions) channel.reactive.add(peer)
             if (!channel.save()) return
             send(peer, { type: 'credentials', id: room.id, credentials })
           } else if (cmd.type === 'enter') {
@@ -212,6 +223,7 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
               return peer.close(4003, 'Spectator limit reached')
             channel = existing
             channel.peers.set(peer, seat)
+            if (cmd.reactions) channel.reactive.add(peer)
             if (seat !== null) {
               channel.room.succeed()
               channel.room.reconnect(seat)
@@ -224,6 +236,11 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
           return
         }
         const room = channel.room
+        if (cmd.type === 'react') {
+          if (seat !== null && room.started && Number.isInteger(cmd.id) && presets[cmd.id])
+            channel.react(seat, cmd.id)
+          return
+        }
         if (cmd.type === 'join' && seat === null) {
           const credentials = room.join(cmd.seat, cmd.name)
           seat = cmd.seat

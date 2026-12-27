@@ -6,7 +6,7 @@
 
 Friends should be able to play from separate phones by sharing a link. Phones sleep, change networks and reload pages; neither the host's browser nor a persistent connection can be the source of truth. Preserve local play, including pass-and-play, without a backend dependency. Online play is optional and must never overwrite a local save.
 
-Anyone can create a room. Joining requires an invitation, not an account. No public directory, matchmaking, chat or multi-human control from one client. This is casual play, not a system for wagering or preventing collaboration between players.
+Anyone can create a room. Joining requires an invitation, not an account. No public directory, matchmaking, free-text chat or multi-human control from one client. Seated players can send preset reactions: only an index travels, nothing is stored, and each seat is rate limited. This is casual play, not a system for wagering or preventing collaboration between players.
 
 ## Deployment
 

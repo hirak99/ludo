@@ -6,8 +6,9 @@ export interface Credentials {
   hostToken?: string
 }
 export type Command =
-  | { type: 'create'; config: Config; seat: number; name: string; delay: number }
-  | { type: 'enter'; id: string; credentials?: Credentials }
+  | { type: 'create'; config: Config; seat: number; name: string; delay: number; reactions?: boolean }
+  | { type: 'enter'; id: string; credentials?: Credentials; reactions?: boolean }
+  | { type: 'react'; id: number }
   | { type: 'join'; seat: number; name: string }
   | { type: 'replace'; seat: number; revision: number }
   | { type: 'start'; revision: number; vacant: Record<number, number> }
@@ -37,4 +38,5 @@ export type Reply =
   | { type: 'credentials'; id: string; credentials: Credentials }
   | ({ type: 'presence' } & Presence)
   | { type: 'spin' }
+  | { type: 'react'; seat: number; id: number }
   | { type: 'error'; message: string }

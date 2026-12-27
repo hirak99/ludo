@@ -39,6 +39,10 @@ Run `npm run dev:online` instead of `npm run dev`. Choose **New game → Create 
 
 Use Node 24+ for built-in SQLite. Restart with the same host and port to recover rooms. Each listener stores its own private SQLite database in `$XDG_STATE_HOME/ludo` (default `~/.local/state/ludo`), outside the web root. It contains seat credentials and reserved rolls. Do not publish it or run two servers against one file. Keep the development server private; this is not a public deployment.
 
+Seated players can send preset reactions from **React** once the game starts. They float up from the sender’s name and are not stored. A player can mute other people’s reactions on their device.
+
+`deploy/status.sh` lists live connections and rooms on the server: `sudo bash /opt/ludo/current/status.sh`.
+
 A disconnected player is marked offline after 10 seconds. A silent network failure can take an additional 15–30 seconds to detect. After one minute away, hosting passes to the first connected human in seat order. After two minutes, the host may permanently replace an offline seat with a computer. Rejoining before replacement keeps the seat, not necessarily the host role.
 
 When all human players disconnect, a lobby expires after 5 minutes and an ongoing game after 10 minutes. Rejoining resets this timer; spectators and computer turns do not. Other limits: 30 minutes waiting in the lobby, 2 hours without game actions, 30 minutes after finishing, or 24 hours total, whichever applies first. Limits per source IP: 30 active rooms created, 30 creations per 10 minutes and 50 connections. There are 500 rooms and 512 connections per listener, 12 spectator connections per room, and a 4 KiB message limit. Each connection can send 10 messages/second with a burst of 20. The development listener uses socket addresses, not proxy headers.

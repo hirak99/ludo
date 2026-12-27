@@ -1186,3 +1186,83 @@ p {
     height: 40px;
   }
 }
+#react {
+  position: relative;
+}
+#react.nudge::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e06656;
+}
+#tray {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(366px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 8px 28px #0e213140;
+}
+#tray:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#tray div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#tray .emoji {
+  grid-template-columns: repeat(5, 1fr);
+}
+#tray.nudge .hurry {
+  order: -1;
+}
+#tray div button {
+  padding: 9px 6px;
+  border-radius: 10px;
+  background: var(--tint);
+  font-size: 13px;
+  touch-action: manipulation;
+}
+#tray .emoji button {
+  padding-block: 5px;
+  font-size: 24px;
+}
+#tray .mute {
+  order: 1;
+  align-self: flex-end;
+  padding: 2px 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.bubble {
+  position: fixed;
+  z-index: 3;
+  translate: 0 0;
+  transform: translate(-50%, -50%);
+  padding: 4px 10px;
+  border: 1.5px solid;
+  border-radius: 99px;
+  background: var(--paper);
+  box-shadow: 0 3px 10px #0e213133;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.bubble.emoji {
+  font-size: 22px;
+}
