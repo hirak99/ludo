@@ -33,6 +33,12 @@ npm run dev
 
 Open the local address printed by Vite. `npm test` runs the engine, simulation and save-file tests. `npm run build` checks TypeScript and produces a static `dist/` directory. Serve that directory over HTTP, for example with `npm exec vite preview`. No backend, accounts, or network multiplayer.
 
+### Multiplayer development preview
+
+Run `npm run dev:online` instead of `npm run dev`. Choose **New game → Create online game**. Your seat is one of the open colors. Copy the room link into a different browser profile or private window, claim another seat, then start from the host window. Opening the link in the same profile resumes your own seat.
+
+This is a local prototype. Rooms live in memory and disappear on server restart or after everyone disconnects for ten minutes. Keep the development server private; it is not a public deployment.
+
 ## Play
 
 - The default game is Red (human) against three computer players. **New game** changes the line-up, rules, team assignments and dice settings. **Settings** changes controllers, strength, speed, board numbers and automation during play.

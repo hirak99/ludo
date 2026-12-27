@@ -648,6 +648,13 @@ body:has(dialog[open]) {
   align-items: center;
   gap: 8px;
 }
+#invite {
+  width: 100%;
+  max-width: none;
+}
+[id^='label'], #turn, .player small {
+  overflow-wrap: anywhere;
+}
 .rule-group {
   margin-top: 14px;
   font-size: 14px;
@@ -659,6 +666,8 @@ input[type='checkbox'] {
   width: 18px;
   height: 18px;
 }
+#nickname,
+#invite,
 select {
   background: white;
   padding: 7px;

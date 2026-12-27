@@ -1,0 +1,144 @@
+import { randomBytes, randomInt } from 'node:crypto'
+import { newGame, pass, play, roll } from '../src/engine/game'
+import { chooseMove, legalMoves } from '../src/engine/moves'
+import { validateGame } from '../src/engine/persistence'
+import { traceMove, type TrailStep } from '../src/engine/trail'
+import { colors, names, seats, side, standings, type Config, type Game } from '../src/engine/types'
+import type { Command, Credentials, Snapshot } from '../src/multiplayer/protocol'
+
+const secret = () => randomBytes(24).toString('hex')
+function requireValid(ok: unknown, message = 'Invalid action'): asserts ok {
+  if (!ok) throw new Error(message)
+}
+
+function initialGame(config: Config) {
+  // Accept only settings, never a client-supplied position, turn or history.
+  const { players, rules, blunder } = config
+  requireValid(
+    Array.isArray(players) && players.length === 4 && Array.isArray(blunder) && blunder.length === 4,
+  )
+  const game = validateGame(newGame({ players, rules, blunder, autoRoll: colors.map(() => false) }))
+  requireValid(seats(game).length >= 2 && rules.probOfSix >= 1 && rules.probOfSix <= 119)
+  requireValid(!rules.partner || players.every(Boolean))
+  requireValid(players.every((p, c) => p === players[side(game, c)]))
+  return game
+}
+
+export class Room {
+  readonly id = secret()
+  readonly host: number
+  readonly delay: number
+  private readonly hostToken = secret()
+  private readonly tokens = new Map<string, number>()
+  private readonly labels: Record<number, string> = {}
+  private reservation?: Game
+  private trail: TrailStep[] = []
+  game: Game
+  revision = 0
+  started = false
+  spinning = false
+
+  constructor(request: Extract<Command, { type: 'create' }>) {
+    this.game = initialGame(request.config)
+    this.host = request.seat
+    requireValid([650, 1300, 2200].includes(request.delay))
+    this.delay = request.delay
+  }
+
+  join(seat: number, name: string): Credentials {
+    requireValid(
+      !this.started && seats(this.game).includes(seat) && this.game.players[seat] === 1 && !this.labels[seat],
+      'Seat unavailable',
+    )
+    requireValid(typeof name === 'string' && name.length <= 20 && !/[\x00-\x1f]/.test(name), 'Invalid name')
+    const token = secret()
+    this.tokens.set(token, seat)
+    this.labels[seat] = name.trim() || names[seat]
+    this.revision++
+    return seat === this.host ? { token, hostToken: this.hostToken } : { token }
+  }
+
+  seat(credentials?: Credentials) {
+    if (!credentials) return null
+    const seat = this.tokens.get(credentials.token)
+    requireValid(
+      seat !== undefined && (seat !== this.host || credentials.hostToken === this.hostToken),
+      'Invalid seat credentials',
+    )
+    return seat
+  }
+
+  snapshot(seat: number | null): Snapshot {
+    return {
+      type: 'state',
+      id: this.id,
+      revision: this.revision,
+      started: this.started,
+      game: this.game,
+      trail: this.trail,
+      names: { ...this.labels },
+      host: this.host,
+      seat,
+      delay: this.delay,
+      spinning: this.spinning,
+      reserved: seat === this.game.turn ? this.reservation?.lastRoll : undefined,
+    }
+  }
+
+  private advance(next: Game) {
+    this.game = next
+    this.spinning = false
+    this.revision++
+    // Reserve the complete engine transition (including discarded sixes), not just its face.
+    this.reservation = next.canRoll && !standings(next) ? roll(next, () => randomInt(600) / 600) : undefined
+  }
+
+  act(seat: number | null, cmd: Command) {
+    requireValid('revision' in cmd && cmd.revision === this.revision, 'State changed; try again')
+    const g = this.game
+    if (cmd.type === 'start') {
+      requireValid(!this.started && seat === this.host)
+      const players = g.players.map((p, c) => {
+        const owner = side(g, c)
+        if (p !== 1 || this.labels[owner]) return p
+        const value = cmd.vacant[owner]
+        requireValid(value === 2 || (!g.rules.partner && value === 0), 'Choose how to fill each open seat')
+        return value
+      })
+      const next = initialGame({ ...g, players })
+      this.started = true
+      this.advance(next)
+      return
+    }
+    requireValid(this.started && !standings(g) && seat === g.turn, 'Not your turn')
+    if (cmd.type === 'press') {
+      requireValid(this.reservation && !this.spinning)
+      this.spinning = true
+    } else if (cmd.type === 'roll') {
+      requireValid(this.reservation)
+      if (g.firstMove && !g.dice.length && !g.reroll)
+        this.trail = this.trail.filter((t) => side(g, t.pegs[0].color) !== seat)
+      this.advance(this.reservation)
+    } else if (cmd.type === 'pass') {
+      this.advance(pass(g))
+    } else if (cmd.type === 'move') {
+      requireValid(!g.canRoll && Array.isArray(cmd.move.colors))
+      const next = play(g, cmd.move)
+      this.trail = [...this.trail, traceMove(g, next, cmd.move)]
+      this.advance(next)
+    } else throw new Error('Unknown command')
+  }
+
+  get automatic() {
+    return this.started && !standings(this.game) && (this.spinning || this.game.players[this.game.turn] === 2)
+  }
+  tick() {
+    requireValid(this.automatic)
+    const { turn, canRoll, blunder } = this.game
+    const revision = this.revision
+    if (canRoll) return this.act(turn, { type: 'roll', revision })
+    if (!legalMoves(this.game).length) return this.act(turn, { type: 'pass', revision })
+    const move = chooseMove(this.game, blunder[turn])
+    this.act(turn, { type: 'move', move, revision })
+  }
+}

@@ -20,6 +20,10 @@ import { changedRules, customRules, dot, instructions, pairDot, preferences, rea
 import { icon } from './ui/icons'
 import { award, playerName, podium } from './ui/standings'
 import './ui/standings.css'
+import { navigate, Online } from './multiplayer/client'
+
+const multiplayer = import.meta.env.VITE_MULTIPLAYER
+let online: Online | undefined
 
 const el = (id: string) => document.getElementById(id)!
 const button = (id: string) => el(id) as HTMLButtonElement
@@ -62,6 +66,7 @@ function restore() {
   }
 }
 function persist() {
+  if (online) return
   try {
     localStorage.setItem(storageKey, JSON.stringify({ game, paused, prefs }))
     el('status').textContent = 'Saved on this device'
@@ -85,6 +90,10 @@ function commit(next: Game) {
   replace(next)
 }
 function playMove(move: Move) {
+  if (online) {
+    if (online.mine) online.send({ type: 'move', move, revision: online.state!.revision })
+    return render()
+  }
   const next = play(game, move)
   trail = [...trail, traceMove(game, next, move)]
   commit(next)
@@ -125,7 +134,9 @@ function modal(title: string, body: string, submitText?: string, submit?: () => 
 dialog.onclose = () => render()
 button('close').onclick = () => dialog.close()
 button('new').onclick = () => {
-  modal('New game', setup(game), 'Start game', () => start(newGame(readConfig(form, game))))
+  const link = multiplayer ? '<button type="button" class="option" id="online">Create online game</button>' : ''
+  modal('New game', link + setup(game), 'Start game', () => start(newGame(readConfig(form, game))))
+  if (multiplayer) button('online').onclick = () => navigate('#online')
   wireSetup(form, game, true)
 }
 button('settings').onclick = () => {
@@ -240,7 +251,18 @@ button('hint').onclick = () => {
   render()
 }
 function step(auto = false) {
-  if (standings(game)) return
+  if (standings(game) || (online && !online.mine)) return
+  if (online && (game.canRoll || !moves().length)) {
+    const { revision, reserved } = online.state!
+    online.send({ type: game.canRoll ? 'roll' : 'pass', revision })
+    render()
+    if (reserved) {
+      dieButton.innerHTML = pips(reserved)
+      dieButton.classList.toggle('six', reserved === 6)
+      dieButton.classList.add('rolling')
+    }
+    return
+  }
   if (game.canRoll) {
     // A side's new turn replaces what its last one left.
     if (game.firstMove && !game.dice.length && !game.reroll)
@@ -297,6 +319,7 @@ function startHold() {
   hold = current
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
   current.delay = window.setTimeout(() => {
+    if (online?.mine) online.send({ type: 'press', revision: online.state!.revision })
     let face = game.lastRoll || 6
     dieButton.classList.remove('rolling')
     dieButton.classList.add('spinning')
@@ -350,6 +373,7 @@ document.addEventListener('keyup', (e) => {
 })
 function render() {
   clearTimeout(timer)
+  if (online && !online.state?.started) return
   el('turnCard').classList.remove('remind')
   const { slide } = speedFor(prefs.delay)
   const places = standings(game)
@@ -362,11 +386,12 @@ function render() {
     el('board').inert = true
     renderBoard(el('board'), game, [], null, [], prefs.numbers, trail, slide, clickBoard)
     actionButton.disabled = dieButton.disabled = button('hint').disabled = true
-    button('continue').hidden = over(game)
+    button('continue').hidden = !!online || over(game)
     el('podium').innerHTML = podium(game, places, over(game))
     return
   }
-  const ai = computer(),
+  const waiting = !!online && !online.mine
+  const ai = computer() || waiting,
     turn = game.turn,
     r = game.rules
   // While a roll lands, everything but the die still shows the moment before it.
@@ -376,7 +401,7 @@ function render() {
   const visible = filteredMoves(options)
   const targets = visible.filter((m) => m.from === selected)
   const autoMove = ai ? prefs.autoComputer : options.length === 1 && prefs.forced
-  const automated = !landing && !paused && (game.canRoll ? game.autoRoll[turn] : options.length === 0 || autoMove)
+  const automated = !waiting && !landing && !paused && (game.canRoll ? game.autoRoll[turn] : options.length === 0 || autoMove)
   if (automated && !dialog.open) timer = window.setTimeout(() => step(true), prefs.delay)
   el('board').inert = landing || ai || automated
   renderBoard(
@@ -404,10 +429,14 @@ function render() {
   button('mobileHelp').setAttribute('aria-label', custom ? 'How to play · Custom rules' : 'How to play')
   button('autoplay').setAttribute('aria-checked', String(!paused))
   el('turnCard').style.setProperty('--active', inks[turn])
-  el('turn').textContent = playerName(game, turn) + '’s turn'
+  el('turn').textContent = (online?.state?.names[turn] || playerName(game, turn)) + '’s turn'
   const bonus = !landing && game.canRoll && (game.dice.length > 0 || !game.firstMove || !!game.reroll)
   el('turnCard').classList.toggle('bonus', bonus)
   function nextAction(): [string, string] {
+    if (waiting) {
+      const reason = game.canRoll ? 'Waiting for roll…' : 'Waiting for move…'
+      return [online?.busy ? 'Waiting for server…' : reason, 'Waiting']
+    }
     if (landing) return ['Rolling…', 'Rolling…']
     if (bonus) {
       const reason = game.reroll === 'discard' ? 'Three sixes discarded.' : 'Bonus roll!'
@@ -455,7 +484,7 @@ function render() {
   dieButton.classList.toggle('six', !game.lastRoll || game.lastRoll === 6)
   dieButton.innerHTML = pips(game.lastRoll || 6)
   // Never use a tap on the die to accept a hint or choose between legal moves.
-  dieButton.disabled = landing || automated || options.length > 1
+  dieButton.disabled = waiting || landing || automated || options.length > 1
   const face = game.lastRoll ? `Last roll: ${game.lastRoll}` : 'Die'
   dieButton.title = dieButton.disabled ? face : `${action} · ${face}`
   dieButton.setAttribute('aria-label', dieButton.title)
@@ -491,7 +520,7 @@ function render() {
     pending.insertAdjacentHTML('beforeend', '<i class="next-roll" aria-hidden="true">?</i>')
     pending.scrollLeft = pending.scrollWidth
   }
-  actionButton.disabled = landing || automated || (!ai && !hint && options.length > 1 && targets.length !== 1)
+  actionButton.disabled = waiting || landing || automated || (!ai && !hint && options.length > 1 && targets.length !== 1)
   button('hint').disabled = landing || ai || automated || !options.length
   el('players').classList.toggle('doubles', r.doubles)
   el('players').innerHTML = seats(game)
@@ -516,6 +545,13 @@ function render() {
         <div class="slot">${result}</div><strong aria-label="Pegs home: ${count}">${count} / ${r.totalPegs * (r.doubles ? 2 : 1)}</strong></div>`
     })
     .join('')
+  if (online?.state) {
+    const state = online.state
+    el('players').querySelectorAll('small').forEach((label, i) => {
+      const c = seats(game)[i]
+      if (state.names[c]) label.textContent = state.names[c] + (state.seat === c ? ' (you)' : '')
+    })
+  }
   el('players').querySelector('.current .slot')!.append(actionButton)
 }
 document.addEventListener('keydown', (e) => {
@@ -543,4 +579,28 @@ document.addEventListener('keydown', (e) => {
   }
 })
 restore()
-render()
+if (multiplayer && /^(#online|#room=)/.test(location.hash)) {
+  let remoteSpin: number | undefined
+  online = new Online(state => {
+    endHold()
+    clearInterval(remoteSpin)
+    dieButton.classList.remove('rolling')
+    trail = state.trail
+    prefs.delay = state.delay
+    paused = false
+    replace(state.game)
+  }, () => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    clearInterval(remoteSpin)
+    dieButton.classList.add('spinning')
+    remoteSpin = window.setInterval(() => {
+      const face = 1 + Math.floor(Math.random() * 6)
+      dieButton.innerHTML = pips(face)
+      dieButton.classList.toggle('six', face === 6)
+    }, 90)
+  }, render)
+  online.open(prefs.delay)
+} else {
+  if (multiplayer) window.addEventListener('hashchange', () => location.reload())
+  render()
+}
