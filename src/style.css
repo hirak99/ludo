@@ -655,6 +655,24 @@ body:has(dialog[open]) {
 [id^='label'], #turn, .player small {
   overflow-wrap: anywhere;
 }
+.offline::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c77b10;
+  margin-right: 4px;
+}
+.player b[title] {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#manageSeats {
+  margin-top: 8px;
+  background: var(--tint);
+}
 .rule-group {
   margin-top: 14px;
   font-size: 14px;

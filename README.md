@@ -37,7 +37,11 @@ Open the local address printed by Vite. `npm test` runs the engine, simulation a
 
 Run `npm run dev:online` instead of `npm run dev`. Choose **New game → Create online game**. Your seat is one of the open colors. Copy the room link into a different browser profile or private window, claim another seat, then start from the host window. Opening the link in the same profile resumes your own seat.
 
-This is a local prototype. Rooms live in memory and disappear on server restart or after everyone disconnects for ten minutes. Keep the development server private; it is not a public deployment.
+Use Node 24+ for built-in SQLite. Restart with the same host and port to recover rooms. Each listener stores its own private SQLite database in `$XDG_STATE_HOME/ludo` (default `~/.local/state/ludo`), outside the web root. It contains seat credentials and reserved rolls. Do not publish it or run two servers against one file. Keep the development server private; this is not a public deployment.
+
+A disconnected player is marked offline after 10 seconds. A silent network failure can take an additional 15–30 seconds to detect. After one minute away, hosting passes to the first connected human in seat order. After two minutes, the host may permanently replace an offline seat with a computer. Rejoining before replacement keeps the seat, not necessarily the host role.
+
+Rooms expire after 10 minutes empty in the lobby, 30 minutes waiting, 2 hours without game actions, 30 minutes after finishing, or 24 hours total. Limits per source IP: 3 active rooms created, 5 creations per 10 minutes and 12 connections. There are 100 rooms and 512 connections per listener, 12 spectator connections per room, and a 4 KiB message limit. Each connection can send 10 messages/second with a burst of 20. The development listener uses socket addresses, not proxy headers.
 
 ## Play
 

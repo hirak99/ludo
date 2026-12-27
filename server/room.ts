@@ -25,11 +25,15 @@ function initialGame(config: Config) {
 }
 
 export class Room {
-  readonly id = secret()
-  readonly host: number
+  id = secret()
+  host: number
   readonly delay: number
-  private readonly hostToken = secret()
-  private readonly tokens = new Map<string, number>()
+  private tokens = new Map<string, number>()
+  private readonly hostKeys: Record<number, string> = {}
+  private readonly away: Record<number, number> = {}
+  created = Date.now()
+  activity = this.created
+  due?: number
   private readonly labels: Record<number, string> = {}
   private reservation?: Game
   private trail: TrailStep[] = []
@@ -45,6 +49,48 @@ export class Room {
     this.delay = request.delay
   }
 
+  // Private server snapshot. Never send this, even to the host.
+  serialize() {
+    return JSON.stringify({ ...this, tokens: [...this.tokens] })
+  }
+
+  static restore(json: string): Room {
+    const data = JSON.parse(json)
+    const room: Room = Object.assign(Object.create(Room.prototype), data, { tokens: new Map(data.tokens) })
+    for (const c of seats(room.game)) if (room.labels[c]) room.disconnect(c)
+    return room
+  }
+
+  disconnect(c: number) {
+    this.away[c] ??= Date.now()
+  }
+
+  reconnect(c: number) {
+    delete this.away[c]
+  }
+
+  presence(now = Date.now()) {
+    const absent = (ms: number) => colors.filter((c) => now - this.away[c] >= ms)
+    return { host: this.host, offline: absent(10000), replaceable: absent(120000) }
+  }
+
+  // Host succession is not a game action. Don't invalidate a pending roll or move.
+  succeed(now = Date.now()) {
+    if (!(now - this.away[this.host] >= 60000)) return false
+    const next = seats(this.game).find((c) => this.labels[c] && this.away[c] === undefined)
+    if (next === undefined) return false
+    this.host = next
+    return true
+  }
+
+  expired(now = Date.now()) {
+    const age = now - this.created
+    const idle = now - this.activity
+    if (age >= 86400000 || idle >= 7200000) return true
+    if (this.started) return !!standings(this.game) && idle >= 1800000
+    return age >= 1800000 || Object.keys(this.labels).every((c) => now - this.away[+c] >= 600000)
+  }
+
   join(seat: number, name: string): Credentials {
     requireValid(
       !this.started && seats(this.game).includes(seat) && this.game.players[seat] === 1 && !this.labels[seat],
@@ -55,14 +101,17 @@ export class Room {
     this.tokens.set(token, seat)
     this.labels[seat] = name.trim() || names[seat]
     this.revision++
-    return seat === this.host ? { token, hostToken: this.hostToken } : { token }
+    this.activity = Date.now()
+    // Provision a distinct standby key per seat, so succession survives a lost notification.
+    this.hostKeys[seat] = secret()
+    return { token, hostToken: this.hostKeys[seat] }
   }
 
   seat(credentials?: Credentials) {
     if (!credentials) return null
     const seat = this.tokens.get(credentials.token)
     requireValid(
-      seat !== undefined && (seat !== this.host || credentials.hostToken === this.hostToken),
+      seat !== undefined && credentials.hostToken === this.hostKeys[seat],
       'Invalid seat credentials',
     )
     return seat
@@ -77,7 +126,7 @@ export class Room {
       game: this.game,
       trail: this.trail,
       names: { ...this.labels },
-      host: this.host,
+      ...this.presence(),
       seat,
       delay: this.delay,
       spinning: this.spinning,
@@ -88,6 +137,8 @@ export class Room {
   private advance(next: Game) {
     this.game = next
     this.spinning = false
+    this.activity = Date.now()
+    this.due = this.automatic ? this.activity + this.delay : undefined
     this.revision++
     // Reserve the complete engine transition (including discarded sixes), not just its face.
     this.reservation = next.canRoll && !standings(next) ? roll(next, () => randomInt(600) / 600) : undefined
@@ -96,6 +147,24 @@ export class Room {
   act(seat: number | null, cmd: Command) {
     requireValid('revision' in cmd && cmd.revision === this.revision, 'State changed; try again')
     const g = this.game
+    if (cmd.type === 'replace') {
+      const c = cmd.seat
+      requireValid(
+        seat === this.host && this.presence().replaceable.includes(c) && !standings(g),
+        'Seat cannot be replaced',
+      )
+      for (const [token, owner] of this.tokens) if (owner === c) this.tokens.delete(token)
+      delete this.labels[c]
+      delete this.hostKeys[c]
+      delete this.away[c]
+      const players = g.players.map((p, i) => (side(g, i) === c ? 2 : p))
+      this.game = { ...g, players }
+      if (this.reservation) this.reservation = { ...this.reservation, players }
+      this.activity = Date.now()
+      if (this.automatic && c === g.turn) this.due = this.activity + this.delay
+      this.revision++
+      return
+    }
     if (cmd.type === 'start') {
       requireValid(!this.started && seat === this.host)
       const players = g.players.map((p, c) => {
@@ -114,6 +183,7 @@ export class Room {
     if (cmd.type === 'press') {
       requireValid(this.reservation && !this.spinning)
       this.spinning = true
+      this.due = Date.now() + 10000
     } else if (cmd.type === 'roll') {
       requireValid(this.reservation)
       if (g.firstMove && !g.dice.length && !g.reroll)
@@ -127,6 +197,10 @@ export class Room {
       this.trail = [...this.trail, traceMove(g, next, cmd.move)]
       this.advance(next)
     } else throw new Error('Unknown command')
+  }
+
+  get finished() {
+    return this.started && !!standings(this.game)
   }
 
   get automatic() {

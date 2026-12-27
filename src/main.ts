@@ -434,6 +434,8 @@ function render() {
   el('turnCard').classList.toggle('bonus', bonus)
   function nextAction(): [string, string] {
     if (waiting) {
+      if (online?.state?.offline.includes(turn))
+        return [`Waiting for ${online.state.names[turn]} to reconnect…`, 'Offline']
       const reason = game.canRoll ? 'Waiting for roll…' : 'Waiting for move…'
       return [online?.busy ? 'Waiting for server…' : reason, 'Waiting']
     }
@@ -547,9 +549,20 @@ function render() {
     .join('')
   if (online?.state) {
     const state = online.state
-    el('players').querySelectorAll('small').forEach((label, i) => {
-      const c = seats(game)[i]
-      if (state.names[c]) label.textContent = state.names[c] + (state.seat === c ? ' (you)' : '')
+    const order = seats(game)
+    el('players').querySelectorAll('.player').forEach((row, i) => {
+      const c = order[i]
+      const name = state.names[c]
+      if (!name) return
+      const heading = row.querySelector('b')!
+      const colors = heading.textContent
+      heading.textContent = name
+      heading.title = name === colors ? name : `${name} · ${colors}`
+      heading.style.color = inks[c]
+      const label = row.querySelector('small')!
+      const offline = state.offline.includes(c)
+      label.classList.toggle('offline', offline)
+      label.textContent = offline ? 'Offline' : state.seat === c ? 'You' : 'Human'
     })
   }
   el('players').querySelector('.current .slot')!.append(actionButton)

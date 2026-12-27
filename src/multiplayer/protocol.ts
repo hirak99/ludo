@@ -9,11 +9,17 @@ export type Command =
   | { type: 'create'; config: Config; seat: number; name: string; delay: number }
   | { type: 'enter'; id: string; credentials?: Credentials }
   | { type: 'join'; seat: number; name: string }
+  | { type: 'replace'; seat: number; revision: number }
   | { type: 'start'; revision: number; vacant: Record<number, number> }
   | { type: 'press' | 'roll' | 'pass'; revision: number }
   | { type: 'move'; revision: number; move: Move }
 
-export interface Snapshot {
+export interface Presence {
+  offline: number[]
+  replaceable: number[]
+  host: number
+}
+export interface Snapshot extends Presence {
   type: 'state'
   id: string
   revision: number
@@ -21,7 +27,6 @@ export interface Snapshot {
   game: Game
   trail: TrailStep[]
   names: Record<number, string>
-  host: number
   seat: number | null
   delay: number
   spinning: boolean
@@ -30,5 +35,6 @@ export interface Snapshot {
 export type Reply =
   | Snapshot
   | { type: 'credentials'; id: string; credentials: Credentials }
+  | ({ type: 'presence' } & Presence)
   | { type: 'spin' }
   | { type: 'error'; message: string }

@@ -2,87 +2,192 @@ import { WebSocket, WebSocketServer } from 'ws'
 import type { Server } from 'node:http'
 import type { Command, Reply } from '../src/multiplayer/protocol'
 import { Room } from './room'
+import { Storage } from './storage'
 
-// In-memory transport for local trials. Each socket is bound to a seat only after authentication.
-class Channel {
-  peers = new Map<WebSocket, number | null>()
-  timer?: NodeJS.Timeout
-  idleSince = Date.now()
-  constructor(readonly room: Room) {}
-  update(spinner?: WebSocket) {
-    for (const [peer, seat] of this.peers) {
-      if (!spinner) send(peer, this.room.snapshot(seat))
-      else if (peer !== spinner) send(peer, { type: 'spin' })
-    }
-    clearTimeout(this.timer)
-    if (!this.room.automatic) return
-    this.timer = setTimeout(
-      () => {
-        this.room.tick()
-        this.update()
-      },
-      this.room.spinning ? 10000 : this.room.delay,
-    )
-  }
-}
 function send(peer: WebSocket, data: Reply) {
   if (peer.bufferedAmount > 256 * 1024) return peer.terminate()
   if (peer.readyState === WebSocket.OPEN) peer.send(JSON.stringify(data))
 }
-export function attachRooms(server: Server) {
+
+class Channel {
+  peers = new Map<WebSocket, number | null>()
+  timer?: NodeJS.Timeout
+  closed = false
+  private presence = ''
+  constructor(
+    readonly room: Room,
+    readonly creator: string,
+    private storage: Storage,
+  ) {
+    this.presence = JSON.stringify(room.presence())
+  }
+
+  save() {
+    try {
+      this.storage.save(this.room, this.creator)
+    } catch (err) {
+      // Never acknowledge an uncommitted state or allow more actions against it.
+      this.close(1011, 'Storage unavailable')
+      console.error('Failed to persist game', err)
+      return false
+    }
+    return true
+  }
+  close(code: number, reason: string) {
+    this.closed = true
+    clearTimeout(this.timer)
+    for (const peer of this.peers.keys()) peer.close(code, reason)
+  }
+  leave(peer: WebSocket) {
+    const seat = this.peers.get(peer)
+    this.peers.delete(peer)
+    if (this.closed || seat == null || [...this.peers.values()].includes(seat)) return
+    this.room.disconnect(seat)
+    this.save()
+  }
+  checkPresence() {
+    if (this.room.succeed() && !this.save()) return
+    const presence = this.room.presence()
+    const key = JSON.stringify(presence)
+    if (key === this.presence) return
+    this.presence = key
+    for (const peer of this.peers.keys()) send(peer, { type: 'presence', ...presence })
+  }
+  schedule() {
+    clearTimeout(this.timer)
+    if (this.closed || !this.room.automatic) return
+    this.timer = setTimeout(
+      () => {
+        this.room.tick()
+        if (this.save()) this.update()
+      },
+      Math.max(0, (this.room.due ?? Date.now()) - Date.now()),
+    )
+  }
+  update(spinner?: WebSocket) {
+    this.presence = JSON.stringify(this.room.presence())
+    for (const [peer, seat] of this.peers) {
+      if (!spinner) send(peer, this.room.snapshot(seat))
+      else if (peer !== spinner) send(peer, { type: 'spin' })
+    }
+    this.schedule()
+  }
+}
+
+export function attachRooms(server: Server, path = ':memory:') {
+  const storage = new Storage(path)
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096 })
   const rooms = new Map<string, Channel>()
+  const connections = new Map<string, number>()
+  const awaitingPong = new Set<WebSocket>()
+  for (const { room, creator } of storage.restore()) {
+    if (room.expired()) {
+      storage.remove(room.id)
+      continue
+    }
+    const channel = new Channel(room, creator, storage)
+    rooms.set(room.id, channel)
+    if (channel.save()) channel.schedule()
+  }
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/rooms') return
-    if (
-      req.headers.origin !== `http://${req.headers.host}` &&
-      req.headers.origin !== `https://${req.headers.host}`
-    )
+    const origin = req.headers.origin
+    if (origin !== `http://${req.headers.host}` && origin !== `https://${req.headers.host}`)
       return socket.destroy()
-    sockets.handleUpgrade(req, socket, head, (peer) => sockets.emit('connection', peer))
+    // Direct development connections only. Do not trust client-supplied proxy headers.
+    const ip = req.socket.remoteAddress || 'unknown'
+    if ((connections.get(ip) ?? 0) >= 12 || sockets.clients.size >= 512) return socket.destroy()
+    sockets.handleUpgrade(req, socket, head, (peer) => connect(peer, ip))
   })
-  const cleanup = setInterval(() => {
-    for (const [id, c] of rooms)
-      if (!c.peers.size && Date.now() - c.idleSince > 600000) {
-        clearTimeout(c.timer)
-        rooms.delete(id)
+  const heartbeat = setInterval(() => {
+    storage.prune()
+    for (const peer of sockets.clients) {
+      if (awaitingPong.has(peer)) peer.terminate()
+      else if (peer.readyState === WebSocket.OPEN) {
+        awaitingPong.add(peer)
+        peer.ping()
       }
-  }, 60000).unref()
+    }
+  }, 15000).unref()
+  const sweep = setInterval(() => {
+    for (const [id, c] of rooms) {
+      if (c.closed) continue
+      if (c.room.expired()) {
+        c.close(4001, 'Room expired')
+        storage.remove(id)
+        rooms.delete(id)
+      } else c.checkPresence()
+    }
+  }, 1000).unref()
   server.on('close', () => {
-    clearInterval(cleanup)
-    for (const c of rooms.values()) clearTimeout(c.timer)
+    clearInterval(sweep)
+    clearInterval(heartbeat)
+    for (const c of rooms.values()) c.close(1001, 'Restarting')
     for (const peer of sockets.clients) peer.terminate()
     sockets.close()
+    storage.close()
   })
-  sockets.on('connection', (peer) => {
+  function connect(peer: WebSocket, ip: string) {
     let channel: Channel | undefined
     let seat: number | null = null
+    let budget = 20,
+      last = Date.now()
+    connections.set(ip, (connections.get(ip) ?? 0) + 1)
+    const deadline = setTimeout(() => peer.terminate(), 15000)
+    peer.on('pong', () => awaitingPong.delete(peer))
     peer.on('error', () => peer.terminate())
     peer.on('close', () => {
-      if (!channel) return
-      channel.peers.delete(peer)
-      channel.idleSince = Date.now()
+      clearTimeout(deadline)
+      awaitingPong.delete(peer)
+      const n = connections.get(ip)! - 1
+      if (n) connections.set(ip, n)
+      else connections.delete(ip)
+      channel?.leave(peer)
     })
     peer.on('message', (raw) => {
+      if (peer.readyState !== WebSocket.OPEN || channel?.closed) return
+      const now = Date.now()
+      budget = Math.min(20, budget + (now - last) / 100) - 1
+      last = now
+      if (budget < 0) return peer.close(1008, 'Too many messages')
       try {
         const cmd: Command = JSON.parse(raw.toString())
         if (!channel) {
           if (cmd.type === 'create') {
             if (rooms.size >= 100) throw Error('Server full')
+            if ([...rooms.values()].filter((c) => c.creator === ip && !c.room.finished).length >= 3)
+              throw Error('Three active rooms already on this network')
             const room = new Room(cmd)
             const credentials = room.join(cmd.seat, cmd.name)
-            channel = new Channel(room)
+            if (!storage.allowCreation(ip)) throw Error('Room creation limit reached. Try again later.')
+            channel = new Channel(room, ip, storage)
             rooms.set(room.id, channel)
             seat = cmd.seat
+            channel.peers.set(peer, seat)
+            if (!channel.save()) return
             send(peer, { type: 'credentials', id: room.id, credentials })
           } else if (cmd.type === 'enter') {
             const existing = rooms.get(cmd.id)
-            if (!existing) throw Error('Room not found or expired')
-            seat = existing.room.seat(cmd.credentials)
+            if (!existing || existing.closed || existing.room.expired())
+              return peer.close(4001, 'Room not found or expired')
+            try {
+              seat = existing.room.seat(cmd.credentials)
+            } catch {
+              return peer.close(4002, 'Seat no longer available')
+            }
+            if (seat === null && [...existing.peers.values()].filter((s) => s === null).length >= 12)
+              return peer.close(4003, 'Spectator limit reached')
             channel = existing
+            channel.peers.set(peer, seat)
+            if (seat !== null) {
+              channel.room.succeed()
+              channel.room.reconnect(seat)
+              if (!channel.save()) return
+            }
           } else throw Error('Enter a room first')
-          channel.peers.set(peer, seat)
+          clearTimeout(deadline)
           send(peer, channel.room.snapshot(seat))
+          channel.checkPresence()
           return
         }
         const room = channel.room
@@ -90,8 +195,12 @@ export function attachRooms(server: Server) {
           const credentials = room.join(cmd.seat, cmd.name)
           seat = cmd.seat
           channel.peers.set(peer, seat)
+          if (!channel.save()) return
           send(peer, { type: 'credentials', id: room.id, credentials })
-        } else room.act(seat, cmd)
+        } else {
+          room.act(seat, cmd)
+          if (!channel.save()) return
+        }
         channel.update(cmd.type === 'press' ? peer : undefined)
       } catch (e) {
         send(peer, {
@@ -101,5 +210,5 @@ export function attachRooms(server: Server) {
         if (channel) send(peer, channel.room.snapshot(seat))
       }
     })
-  })
+  }
 }

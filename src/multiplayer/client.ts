@@ -49,6 +49,12 @@ export class Online {
     ])
       byId(id).hidden = true
     byId('new').textContent = 'Leave room'
+    const manage = document.createElement('button')
+    manage.id = 'manageSeats'
+    manage.hidden = true
+    manage.textContent = 'Replace offline player…'
+    manage.onclick = () => this.managePlayers()
+    byId('help').before(manage)
     byId('new').onclick = () => navigate('')
     window.addEventListener('hashchange', () => location.reload())
     if (location.hash === '#online') {
@@ -117,7 +123,44 @@ export class Online {
     }
     if (!dialog.open) dialog.showModal()
   }
+  private replace(s: Snapshot, c: number) {
+    if (
+      window.confirm(
+        `Replace ${s.names[c]} (${seatName(s.game, c)}) with a computer? They won’t be able to reclaim this seat.`,
+      )
+    )
+      this.send({ type: 'replace', seat: c, revision: s.revision })
+  }
+  private managePlayers() {
+    const s = this.state!
+    const dialog = document.querySelector('dialog')!
+    byId('title').textContent = 'Offline players'
+    byId('content').replaceChildren()
+    byId('buttons').replaceChildren()
+    byId('error').textContent = ''
+    for (const c of s.replaceable) {
+      const b = document.createElement('button')
+      b.className = 'option'
+      b.type = 'button'
+      b.textContent = `Replace ${s.names[c]} (${seatName(s.game, c)}) with a computer`
+      b.onclick = () => {
+        dialog.close()
+        this.replace(s, c)
+      }
+      byId('content').append(b)
+    }
+    dialog.showModal()
+  }
+  private updatePresence(s: Snapshot) {
+    byId('manageSeats').hidden = s.seat !== s.host || !s.replaceable.length
+    byId('status').textContent =
+      this.error ||
+      (s.seat === null
+        ? 'Spectating'
+        : `Online · You: ${seatName(s.game, s.seat)}${s.host === s.seat ? ' · Host' : ''}`)
+  }
   private lobby(s: Snapshot) {
+    const previous = new FormData(form)
     const host = s.seat === s.host
     let open = false
     const rows = seats(s.game)
@@ -153,20 +196,35 @@ export class Online {
       },
     )
     for (const c of seats(s.game)) {
-      if (byId('label' + c))
-        byId('label' + c).textContent =
-          s.names[c] + (c === s.seat ? ' (you)' : '') + (c === s.host ? ' · Host' : '')
+      const vacant = form.querySelector<HTMLSelectElement>(`select[name="vacant${c}"]`)
+      if (vacant) vacant.value = String(previous.get('vacant' + c) ?? '')
+      const label = byId('label' + c)
+      if (label) {
+        label.textContent = s.names[c] + (c === s.seat ? ' (you)' : '') + (c === s.host ? ' · Host' : '')
+        if (s.offline.includes(c)) {
+          label.classList.add('offline')
+          label.append(' · Offline')
+          if (host && s.replaceable.includes(c)) {
+            const b = document.createElement('button')
+            b.type = 'button'
+            b.textContent = 'Replace…'
+            b.onclick = () => this.replace(s, c)
+            label.append(b)
+          }
+        }
+      }
       if (byId('join' + c))
         byId('join' + c).onclick = () => this.send({ type: 'join', seat: c, name: rememberName() })
     }
-    if (byId('shareInvite')) byId('shareInvite').onclick = async () => {
-      try {
-        await navigator.share({ title: 'Join my Ludo game', url: location.href })
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === 'AbortError'))
-          byId('error').textContent = 'Sharing unavailable. Copy the invite link instead.'
+    if (byId('shareInvite'))
+      byId('shareInvite').onclick = async () => {
+        try {
+          await navigator.share({ title: 'Join my Ludo game', url: location.href })
+        } catch (error) {
+          if (!(error instanceof DOMException && error.name === 'AbortError'))
+            byId('error').textContent = 'Sharing unavailable. Copy the invite link instead.'
+        }
       }
-    }
     byId('copyInvite').onclick = async () => {
       try {
         await navigator.clipboard.writeText(location.href)
@@ -198,12 +256,23 @@ export class Online {
         })
       else if (this.pending) this.send(this.pending)
     }
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       if (socket !== this.socket) return
       this.busy = true
       byId('status').textContent = 'Disconnected'
       if (this.state?.started) this.refresh()
       else byId('error').textContent = this.id ? 'Reconnecting…' : 'Connection failed. Try again.'
+      if (event.code >= 4000 || event.code === 1008) {
+        if (event.code === 4002) {
+          localStorage.removeItem('ludo.room.' + this.id)
+          this.error = 'Your seat is no longer available. You can still watch.'
+          this.connect()
+          return
+        }
+        this.panel('Room unavailable', '<p id="roomNotice"></p>')
+        byId('roomNotice').textContent = event.reason || 'Please try again later.'
+        return
+      }
       if (this.id) setTimeout(() => this.connect(), 1500)
     }
     socket.onmessage = (e) => {
@@ -219,6 +288,17 @@ export class Online {
           this.socket = undefined
           socket.close()
         }
+      } else if (reply.type === 'presence') {
+        const s = this.state
+        if (!s) return
+        s.host = reply.host
+        s.offline = reply.offline
+        s.replaceable = reply.replaceable
+        if (!s.started) this.lobby(s)
+        else {
+          this.updatePresence(s)
+          this.refresh()
+        }
       } else if (reply.type === 'spin') this.spin()
       else {
         const previous = this.state
@@ -233,9 +313,7 @@ export class Online {
             form.onchange = null
             dialog.close()
           }
-          byId('status').textContent =
-            this.error ||
-            (reply.seat === null ? 'Spectating' : `Online · You: ${seatName(reply.game, reply.seat)}`)
+          this.updatePresence(reply)
           this.display(reply)
           if (reply.spinning) this.spin()
         }
