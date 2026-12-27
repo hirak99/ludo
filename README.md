@@ -2,7 +2,7 @@
 
 A browser revival of the Ludo game I wrote for Windows in the days of Borland C++ Builder 3.0.
 
-**[Play online](https://hirak99.github.io/ludo/)** · [Original Windows project](https://github.com/hirak99/ludogame) · [How to play](#play) · [Run locally](#run-locally)
+**[Play online](https://hirak99.github.io/ludo/)** · [Original Windows project](https://github.com/hirak99/ludogame) · [How to play](#play) · [With friends](#play-online-with-friends) · [Run locally](#run-locally)
 
 ![Green previews a move against Red, Yellow and Blue on the new web board](docs/ludo.png)
 
@@ -18,9 +18,21 @@ From my [old README](https://github.com/hirak99/ludogame/blob/master/Ludo/Readme
 
 > Sorry for not providing network support. I do not know anything about network since I do not have much oppertunity to experiment with network (thanks to bulky phone bills-associated with the Internet).
 
-The phone bills are no longer the problem. You still have to share a board, though! Play against the computer or pass the device around. Online multiplayer is also available as a self-hosted preview (see below).
+The phone bills are no longer the problem. So the network support finally arrived: play against the computer, pass the device around, or [play online with friends](#play-online-with-friends).
 
-The new version uses TypeScript and SVG. I used AI assistance for the port, including translating the original computer player’s [move-scoring code](https://github.com/hirak99/ludogame/blob/master/Ludo/Moves.cpp). The game itself runs entirely in your browser.
+The new version uses TypeScript and SVG. I used AI assistance for the port, including translating the original computer player’s [move-scoring code](https://github.com/hirak99/ludogame/blob/master/Ludo/Moves.cpp). Local games run entirely in your browser; online games are run by a small server.
+
+## Play online with friends
+
+Choose **New game → Play online with friends**, pick **You** on your color (or pair in doubles), leave the other seats **Open** or give them to the computer, and create the room. Send the invite link to your friends; no account is needed. Anyone with the link can take an open seat or watch, so share it only with people you want there. The host starts the game.
+
+Seated players can send preset reactions from **React** once the game starts. They float up from the sender’s name and are not stored. You can mute other people’s reactions on your device.
+
+Your seat is remembered by your browser, so reopening the link brings you back. A disconnected player is marked offline after 10 seconds. A silent network failure can take an additional 15–30 seconds to detect. After one minute away, hosting passes to the first connected human in seat order. After two minutes, the host may permanently replace an offline seat with a computer. Rejoining before replacement keeps the seat, not necessarily the host role.
+
+When all human players disconnect, a lobby expires after 5 minutes and an ongoing game after 10 minutes. Rejoining resets this timer; spectators and computer turns do not. A room also expires after 30 minutes waiting in the lobby, 2 hours without game actions, 30 minutes after finishing, or 24 hours in total.
+
+If online play cannot connect, check whether a content blocker is blocking the server’s `duckdns.org` address.
 
 ## Run locally
 
@@ -31,23 +43,19 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. `npm test` runs the engine, simulation and save-file tests. `npm run build` checks TypeScript and produces a static `dist/` directory. Serve that directory over HTTP, for example with `npm exec vite preview`. No backend, accounts, or network multiplayer.
+Open the local address printed by Vite. `npm test` runs the engine, simulation and save-file tests. `npm run build` checks TypeScript and produces a static `dist/` directory. Serve that directory over HTTP, for example with `npm exec vite preview`. This serves local play only; see below for online games.
 
-### Multiplayer development preview
+### Multiplayer development
 
-Run `npm run dev:online` instead of `npm run dev`. Choose **New game → Create online game**. Choose **You** on your color (or pair in doubles). Your previous seat becomes **Open** for a friend. Copy the room link into a different browser profile or private window, claim another seat, then start from the host window. Opening the link in the same profile resumes your own seat.
+Run `npm run dev:online` instead of `npm run dev`. To try a room on one machine, open the invite link in a different browser profile or private window.
 
 Use Node 24+ for built-in SQLite. Restart with the same host and port to recover rooms. Each listener stores its own private SQLite database in `$XDG_STATE_HOME/ludo` (default `~/.local/state/ludo`), outside the web root. It contains seat credentials and reserved rolls. Do not publish it or run two servers against one file. Keep the development server private; this is not a public deployment.
 
-Seated players can send preset reactions from **React** once the game starts. They float up from the sender’s name and are not stored. A player can mute other people’s reactions on their device.
-
-`deploy/status.sh` lists live connections and rooms on the server: `sudo bash /opt/ludo/current/status.sh`.
-
-A disconnected player is marked offline after 10 seconds. A silent network failure can take an additional 15–30 seconds to detect. After one minute away, hosting passes to the first connected human in seat order. After two minutes, the host may permanently replace an offline seat with a computer. Rejoining before replacement keeps the seat, not necessarily the host role.
-
-When all human players disconnect, a lobby expires after 5 minutes and an ongoing game after 10 minutes. Rejoining resets this timer; spectators and computer turns do not. Other limits: 30 minutes waiting in the lobby, 2 hours without game actions, 30 minutes after finishing, or 24 hours total, whichever applies first. Limits per source IP: 30 active rooms created, 30 creations per 10 minutes and 50 connections. There are 500 rooms and 512 connections per listener, 12 spectator connections per room, and a 4 KiB message limit. Each connection can send 10 messages/second with a burst of 20. The development listener uses socket addresses, not proxy headers.
+Limits per source IP: 30 active rooms created, 30 creations per 10 minutes and 50 connections. There are 500 rooms and 512 connections per listener, 12 spectator connections per room, and a 4 KiB message limit. Each connection can send 10 messages/second with a burst of 20. The development listener uses socket addresses, not proxy headers.
 
 ### Standalone multiplayer backend
+
+The public site uses this behind a TLS reverse proxy.
 
 Use Node 24+ and run `npm run build:server` after `npm ci`. The resulting `build/server.cjs` includes `ws` and the shared engine; it does not need Vite or a runtime `node_modules` directory.
 
@@ -62,6 +70,8 @@ The service listens only on `127.0.0.1:8787` (`LUDO_PORT` to override), with `GE
 For HTTPS sites, set `VITE_ROOMS_URL` to the full `wss://` endpoint **at frontend build time**. For GitHub Pages the workflow reads the `VITE_ROOMS_URL` Actions repository variable. This URL is public in the generated client; never include credentials. Without it, ordinary release builds remain local-only. Set `LUDO_ORIGINS` to comma-separated exact browser origins, not URLs with paths. Leave `LUDO_PROXY=0` unless a trusted loopback reverse proxy overwrites or appends the actual client address to `X-Forwarded-For`. With `LUDO_PROXY=1` only the last address is used and requests without a valid address are rejected.
 
 `bash deploy/release.sh` runs tests and builds a checksummed server release without transferring it. `--apply user@host` installs and activates it on a prepared Linux system with a `ludo` user, `/opt/ludo/runtime/node`, `/opt/ludo/releases/`, `/etc/ludo/server.env`, port 8787 and non-interactive sudo. Review the scripts and back up SQLite before updates. The release script does not configure DNS, TLS, firewalls or the public frontend.
+
+`deploy/status.sh` lists live connections and rooms on an installed server: `sudo bash /opt/ludo/current/status.sh`.
 
 ## Play
 
@@ -96,6 +106,7 @@ The original game did not save every setting. The importer infers peg counts fro
 - `src/engine/moves.ts`: move generation and heuristic computer player from `Moves.cpp`. Lower blunder range means stronger play. Hints use zero range. The search is bounded for unusually large hands.
 - `src/engine/game.ts`: turn state, dice, captures and ranking from `Dice.cpp` and `Interface.cpp`.
 - `src/engine/persistence.ts`: validation and `FileIO.cpp` compatibility.
+- `src/multiplayer/`: the online client and the messages it shares with the server. `server/` holds the authoritative rooms, WebSocket handling and SQLite storage; `deploy/` the release and service files.
 - `src/ui/board.ts`: SVG using the geometry from `Pegs.cpp`. `src/ui/setup.ts` and `src/main.ts` replace the forms and event loop.
 
 ## License
