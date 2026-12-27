@@ -87,7 +87,7 @@ it('persists a held roll, credentials, deadline and creation quota across databa
     restored.tick()
     expect(restored.game.lastRoll).toBe(room.snapshot(0).reserved)
     expect(restored.revision).toBe(room.revision + 1)
-    db.remove(restored.id)
+    db.remove(restored)
     expect(db.restore()).toHaveLength(0)
   } finally {
     db.close()

@@ -71,6 +71,8 @@ For HTTPS sites, set `VITE_ROOMS_URL` to the full `wss://` endpoint **at fronten
 
 `bash deploy/release.sh` runs tests and builds a checksummed server release without transferring it. `--apply user@host` installs and activates it on a prepared Linux system with a `ludo` user, `/opt/ludo/runtime/node`, `/opt/ludo/releases/`, `/etc/ludo/server.env`, port 8787 and non-interactive sudo. Review the scripts and back up SQLite before updates. The release script does not configure DNS, TLS, firewalls or the public frontend.
 
+The server keeps one anonymous row per online room (times, seat counts, spectators, play style, game type and how it ended) and counts distinct visitors using address hashes under a key that is discarded monthly. No names or addresses are stored for statistics; local games are not counted. `sudo bash /opt/ludo/current/stats.sh` prints the summary.
+
 `deploy/status.sh` lists live connections and rooms on an installed server: `sudo bash /opt/ludo/current/status.sh`.
 
 ## Play

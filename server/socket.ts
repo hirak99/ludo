@@ -75,7 +75,14 @@ class Channel {
       Math.max(0, (this.room.due ?? Date.now()) - Date.now()),
     )
   }
+  // Before the start, someone without a seat is usually about to take one.
+  countSpectators() {
+    if (!this.room.started) return
+    const watching = [...this.peers.values()].filter((seat) => seat === null).length
+    this.storage.count((m) => m.spectators(this.room, watching))
+  }
   update(spinner?: WebSocket) {
+    this.countSpectators()
     this.presence = JSON.stringify(this.room.presence())
     for (const [peer, seat] of this.peers) {
       if (!spinner) send(peer, this.room.snapshot(seat))
@@ -120,7 +127,7 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
   const awaitingPong = new Set<WebSocket>()
   for (const { room, creator } of storage.restore()) {
     if (room.expired()) {
-      storage.remove(room.id)
+      storage.remove(room)
       continue
     }
     const channel = new Channel(room, creator, storage)
@@ -151,7 +158,7 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
       if (c.closed) continue
       if (c.room.expired()) {
         c.close(4001, 'Room expired')
-        storage.remove(id)
+        storage.remove(c.room)
         rooms.delete(id)
       } else c.checkPresence()
     }
@@ -231,6 +238,8 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
             }
           } else throw Error('Enter a room first')
           clearTimeout(deadline)
+          storage.count((m) => m.visitor(ip))
+          channel.countSpectators()
           send(peer, channel.room.snapshot(seat))
           channel.checkPresence()
           return

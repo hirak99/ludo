@@ -94,6 +94,22 @@ export class Room {
     return Object.keys(this.labels).every((c) => now - this.away[+c] >= grace)
   }
 
+  summary() {
+    const { rules, players } = this.game
+    const claimed = Object.keys(this.labels)
+    return {
+      created: this.created,
+      activity: this.activity,
+      started: this.started,
+      finished: this.finished,
+      abandoned: claimed.every((c) => this.away[+c] !== undefined),
+      humans: claimed.length,
+      computers: seats(this.game).filter((c) => players[c] === 2).length,
+      style: rules.doubles ? 'doubles' : rules.partner ? 'allies' : 'individual',
+      type: rules.gameType === 1 ? 'classic' : 'elimination',
+    }
+  }
+
   join(seat: number, name: string): Credentials {
     requireValid(
       !this.started && seats(this.game).includes(seat) && this.game.players[seat] === 1 && !this.labels[seat],
