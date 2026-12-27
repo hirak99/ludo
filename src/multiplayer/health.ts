@@ -51,7 +51,9 @@ export function connectionMessage(result: Result = 'unreachable') {
 // a lost response is not proof the server didn't create it.
 export function monitor(button: HTMLButtonElement, setup = false) {
   const dialog = button.closest('dialog')!
-  const label = button.textContent!
+  // A card button keeps its title and reports state on its status line.
+  const status = button.querySelector('[data-status]') ?? button
+  const label = status.textContent!
   const note = document.createElement('p')
   note.className = 'connection-note'
   note.setAttribute('role', 'status')
@@ -71,7 +73,7 @@ export function monitor(button: HTMLButtonElement, setup = false) {
     available = result === 'ready'
     button.disabled = false
     button.dataset.connection = available ? 'ready' : 'failed'
-    button.textContent = available ? label : setup ? 'Retry connection' : 'Online game · Retry connection'
+    status.textContent = available ? label : setup ? 'Retry connection' : 'Server unreachable · Tap to retry'
     note.textContent = available ? '' : connectionMessage(result)
     if (available) {
       lastSuccess = performance.now()
@@ -87,7 +89,7 @@ export function monitor(button: HTMLButtonElement, setup = false) {
       available = false
       button.disabled = true
       button.dataset.connection = 'checking'
-      button.textContent = setup ? 'Checking…' : 'Create online game · Checking…'
+      status.textContent = 'Checking…'
       note.textContent = ''
     }
     const result = await probe(signal)
@@ -132,7 +134,7 @@ export function monitor(button: HTMLButtonElement, setup = false) {
       cancel()
       button.disabled = true
       creating = true
-      button.textContent = 'Creating…'
+      status.textContent = 'Creating…'
       return true
     },
     reset(result: 'timeout' | 'unreachable' | 'ready' = 'unreachable') {
