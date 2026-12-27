@@ -13,6 +13,7 @@ import {
 } from './engine/types'
 import { newGame, pass, play, roll } from './engine/game'
 import { chooseMove, legalMoves } from './engine/moves'
+import { traceMove, type TrailStep } from './engine/trail'
 import { parseSave, validateGame } from './engine/persistence'
 import { renderBoard } from './ui/board'
 import { changedRules, customRules, dot, instructions, pairDot, preferences, readConfig, settings, setup, wireSetup } from './ui/setup'
@@ -40,6 +41,8 @@ let reminderTimer: number | undefined
 const settleMs = 650
 // Tied to one game object, so undo, load or new game drops it automatically.
 let settling: { game: Game; dice: number[] } | null = null
+// Each side's latest moves, shown until its next turn. Not saved with the game.
+let trail: TrailStep[] = []
 const undo: Game[] = [],
   redo: Game[] = []
 
@@ -82,14 +85,21 @@ function commit(next: Game) {
   redo.length = 0
   replace(next)
 }
+function playMove(move: Move) {
+  const next = play(game, move)
+  trail = [...trail, traceMove(game, next, move)]
+  commit(next)
+}
 function start(next: Game, pause = false) {
   undo.length = redo.length = 0
+  trail = []
   paused = pause
   replace(next)
 }
 function travel(from: Game[], to: Game[]) {
   if (!from.length) return
   to.push(game)
+  trail = []
   paused = true
   replace(from.pop()!)
 }
@@ -199,7 +209,7 @@ function clickBoard(p: number) {
   }
   const options = filteredMoves(moves())
   const choices = options.filter((m) => m.from === selected && m.to === p)
-  if (choices.length === 1) return commit(play(game, choices[0]))
+  if (choices.length === 1) return playMove(choices[0])
   if (choices.length) {
     modal(
       new Set(choices.map((m) => m.die)).size > 1 ? 'Choose a roll' : 'Which pegs?',
@@ -214,7 +224,7 @@ function clickBoard(p: number) {
     form.querySelectorAll<HTMLButtonElement>('.option').forEach(
       (b, i) =>
         (b.onclick = () => {
-          commit(play(game, choices[i]))
+          playMove(choices[i])
           dialog.close()
         }),
     )
@@ -233,6 +243,9 @@ button('hint').onclick = () => {
 function step(auto = false) {
   if (standings(game)) return
   if (game.canRoll) {
+    // A side's new turn replaces what its last one left.
+    if (game.firstMove && !game.dice.length && !game.reroll)
+      trail = trail.filter((step) => side(game, step.pegs[0].color) !== game.turn)
     const next = roll(game)
     if (!auto) {
       settling = { game: next, dice: game.dice }
@@ -251,17 +264,17 @@ function step(auto = false) {
   const options = moves()
   if (!options.length) commit(pass(game))
   else if (computer()) {
-    if (preview) return commit(play(game, preview))
+    if (preview) return playMove(preview)
     // Show the actual choice, including the die, before applying it. Pausing
     // leaves the same move ready to execute; it never rerolls the AI choice.
     preview = chooseMove(game, game.blunder[game.turn])
     die = preview.die
     render()
-  } else if (options.length === 1) commit(play(game, options[0]))
-  else if (hint) commit(play(game, hint))
+  } else if (options.length === 1) playMove(options[0])
+  else if (hint) playMove(hint)
   else if (selected !== null) {
     const possible = filteredMoves(options).filter((m) => m.from === selected)
-    if (possible.length === 1) commit(play(game, possible[0]))
+    if (possible.length === 1) playMove(possible[0])
   }
 }
 actionButton.onclick = () => step()
@@ -347,7 +360,7 @@ function render() {
   if (places) {
     // Suspend timers without changing the player's Auto-play preference.
     el('board').inert = true
-    renderBoard(el('board'), game, [], null, [], prefs.numbers, clickBoard)
+    renderBoard(el('board'), game, [], null, [], prefs.numbers, trail, clickBoard)
     actionButton.disabled = dieButton.disabled = button('hint').disabled = true
     button('continue').hidden = over(game)
     el('podium').innerHTML = podium(game, places, over(game))
@@ -373,6 +386,7 @@ function render() {
     preview?.from ?? selected,
     preview ? [preview] : hint ? [hint] : targets,
     prefs.numbers,
+    trail,
     clickBoard,
   )
   const changes = changedRules(game)

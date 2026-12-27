@@ -1,4 +1,5 @@
 import { colors, inks, names, palette, star, type Game, type Move } from '../engine/types'
+import type { TrailStep } from '../engine/trail'
 
 const size = 408
 const ink = '#263552'
@@ -67,6 +68,12 @@ function groupByPosition(game: Game): Peg[][] {
   return groups
 }
 
+function cup(position: number, index: number): Point {
+  const { x, y } = center(rects[position])
+  const slot = 3 - index // Same order as SendToHome; empty cups stay put.
+  return { x: x + (slot & 1 ? 18.5 : -18.5), y: y + (slot & 2 ? 18.5 : -18.5) }
+}
+
 function placements(groups: Peg[][]): Map<string, Placement> {
   const result = new Map<string, Placement>()
   groups.forEach((pegs, position) => {
@@ -88,8 +95,7 @@ function placements(groups: Peg[][]): Map<string, Placement> {
     pegs.forEach(({ color, index }, i) => {
       let point: Point
       if (position >= 72) {
-        const slot = 3 - index // Same order as SendToHome; empty cups stay put.
-        point = { x: x + (slot & 1 ? 18.5 : -18.5), y: y + (slot & 2 ? 18.5 : -18.5) }
+        point = cup(position, index)
       } else {
         const spread = pegs.length === 1 ? 0 : 16 * (i / (pegs.length - 1) - 0.5)
         point = { x: x + (across ? spread : 0), y: y + (across ? 0 : spread) }
@@ -188,6 +194,40 @@ function pieces(id: string, placed: Map<string, Placement>): string {
 function squareNumbers(): string {
   return rects.map(({ x, y }, position) =>
     `<text x="${x + 2.3}" y="${y + 7.8}" class="ludo-number">${position}</text>`).join('')
+}
+
+// Paths lie under the pegs, which mark where they end; capture marks go over them.
+function trailPaths(trail: TrailStep[]): string {
+  return trail.map(({ pegs, path }, i) => {
+    const { color, index } = pegs[0]
+    const points = path.map(p => {
+      if (p === 76) return rotate(162, 204, color)
+      return p >= 72 ? cup(p, index) : center(rects[p])
+    })
+    // A peg that moves twice leaves one joined path, marked only where it began.
+    const joined = trail.slice(0, i).some(step => step.path.at(-1) === path[0] &&
+      step.pegs.some(peg => peg.color === color && peg.index === index))
+    return `<g opacity=".5"><polyline points="${points.map(({ x, y }) => `${x},${y}`).join(' ')}" fill="none" stroke="${inks[color]}" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round" stroke-linejoin="round"/>
+      ${joined ? '' : `<circle cx="${points[0].x}" cy="${points[0].y}" r="8" fill="${palette[color]}" fill-opacity=".18" stroke="${inks[color]}" stroke-width="1.5" stroke-dasharray="3 2.5"/>`}</g>`
+  }).join('')
+}
+
+function captureMarks(trail: TrailStep[], groups: Peg[][]): string {
+  return trail.map(({ path, captured }) => {
+    const to = path[path.length - 1]
+    const { x, y, w } = rects[to]
+    // The stack count already occupies the right corner of a shared square.
+    const left = groups[to].length > 1
+    return [...new Set(captured)].map((color, i) => {
+      const count = captured.filter(c => c === color).length
+      const half = count > 1 ? 10 : 6.5
+      return `<g transform="translate(${left ? x + 2 : x + w - 2} ${y + 2 + i * 12})">
+        <rect x="${-half}" y="-6.5" width="${half * 2}" height="13" rx="6.5" fill="${inks[color]}" stroke="${paper}"/>
+        <path transform="translate(${count > 1 ? -4 : 0})" d="M-2.5-2.5 2.5 2.5M2.5-2.5-2.5 2.5" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
+        ${count > 1 ? `<text x="4.5" y="3" text-anchor="middle" class="ludo-count">${count}</text>` : ''}
+      </g>`
+    }).join('')
+  }).join('')
 }
 
 function counts(groups: Peg[][]): string {
@@ -305,7 +345,7 @@ function animatePieces(state: BoardState, positions: Map<string, Point>): void {
 
 export function renderBoard(
   host: HTMLElement, game: Game, sources: Move[], selected: number | null,
-  targets: Move[], numbers: boolean, onClick: (position: number) => void,
+  targets: Move[], numbers: boolean, trail: TrailStep[], onClick: (position: number) => void,
 ): void {
   const previous = boards.get(host)
   const id = previous?.id ?? `ludo-board-${++boardId}`
@@ -325,7 +365,7 @@ export function renderBoard(
       <rect x="-2" y="-2" width="412" height="412" rx="13" fill="url(#${id}-print)"/>
       <rect x=".2" y=".2" width="407.6" height="407.6" rx="11" fill="none" stroke="${ink}" stroke-opacity=".28" stroke-width=".7"/>
       ${colors.map(c => yard(id, c)).join('')}${track(id, game)}${directions()}${finish()}
-      ${numbers ? squareNumbers() : ''}${pieces(id, pegs)}${counts(groups)}
+      ${numbers ? squareNumbers() : ''}${trailPaths(trail)}${pieces(id, pegs)}${captureMarks(trail, groups)}${counts(groups)}
     </g>
     ${controls(groups, sources, selected, targets, game.turn)}`
 
