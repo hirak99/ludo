@@ -4,8 +4,10 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { defineConfig } from 'vite'
 import { attachRooms } from './socket'
+import shared from '../vite.config'
 
 export default defineConfig({
+  ...shared,
   define: { 'import.meta.env.VITE_MULTIPLAYER': 'true' },
   plugins: [
     {
