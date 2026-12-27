@@ -14,9 +14,9 @@ function pegOptions(min: number, max: number, selected: number) {
     return `<option${n === selected ? ' selected' : ''}>${n}</option>`
   }).join('')
 }
-function number(key: string, label: string, value: number, min: number, max: number) {
-  return `<label class="control">${label}<input name="${key}" type="number" min="${min}" max="${max}" value="${value}" required></label>`
-}
+const sixChance = (value: number) => `${Number((value * 100 / 120).toFixed(2))}%`
+const dieLabel = (value: number) => sixChance(value) + (value === 20 ? ' · Fair die' : '')
+const pegCount = (n: number) => `${n} ${n === 1 ? 'peg' : 'pegs'}`
 // The pause before each automatic action, and how much longer pegs take to slide.
 const speeds = [
   { label: 'Normal', delay: 650, slide: 1 },
@@ -38,15 +38,22 @@ export interface Preferences {
 export const preferences: Preferences = { numbers: false, forced: false, autoComputer: true, delay: 650 }
 
 export function settings(g: Config, prefs: Preferences) {
-  return `${check('numbers', 'Show board numbers', prefs.numbers)}${check('forced', 'Play the only legal human move automatically', prefs.forced)}
+  return `${speedPicker(prefs.delay)}
+    ${check('numbers', 'Show square numbers', prefs.numbers)}
+    <details open><summary>Automatic play</summary>
+    ${check('forced', 'Play for me when only one move is possible', prefs.forced)}
     ${check('computer', 'Play computer moves automatically', prefs.autoComputer)}
-    ${speedPicker(prefs.delay)}
-    <details open><summary>Roll automatically</summary>${colors
+    <div class="rule-group">Roll automatically for:</div>${colors
       .filter((c) => g.players[c] && side(g, c) === c)
-      .map((c) => check(`auto${c}`, names[c], g.autoRoll[c]))
-      .join('')}</details>
-    <p>Turn Auto-play off to step through rolls and moves manually. Turning it back on restores these settings.</p>
-    ${controllers(g, false)}`
+      .map((c) => {
+        const other = mate(g, c)
+        const label = g.rules.doubles ? `${pairDot(c, other)}${names[c]} + ${names[other]}` : dot(c) + names[c]
+        return check(`auto${c}`, label, g.autoRoll[c])
+      }).join('')}
+    <p>Turn off Auto-play on the main screen to step through rolls and moves manually.</p></details>
+    <details open><summary>Players</summary>${controllers(g, false)}
+    <p>Switch between human and computer players without restarting.</p></details>
+    ${computerStrength(g)}`
 }
 const maxStrength = 2000
 function strengthSlider(c: number, blunder: number) {
@@ -70,36 +77,48 @@ function speedPicker(delay: number) {
   return `<div class="control seat" role="radiogroup" aria-label="Game speed" style="--seat:var(--ink)">
     <span class="seat-name">Game speed</span><span class="segments">${choices}</span></div>`
 }
-function seatPicker(c: number, value: number) {
-  const choices = segments(`player${c}`, value, [['Off', 0], ['Human', 1], ['Computer', 2]])
+function seatPicker(c: number, value: number, fresh: boolean) {
+  const options: [string, number][] = [['Human', 1], ['Computer', 2]]
+  if (fresh) options.unshift(['Off', 0])
+  const choices = segments(`player${c}`, value, options)
   return `<div class="control seat" data-seat="${c}" role="radiogroup" aria-label="${names[c]}" style="--seat:${inks[c]}">
     <span class="seat-name">${dot(c)}${names[c]}</span><span class="segments">${choices}</span></div>`
 }
 function controllers(g: Config, fresh: boolean) {
-  return `<div id="controllers">${colors.map((c) => seatPicker(c, g.players[c])).join('')}</div>
-    <details><summary>Computer strength</summary>
+  return `<div id="controllers">${colors.map((c) => seatPicker(c, g.players[c], fresh)).join('')}</div>`
+}
+function computerStrength(g: Config) {
+  return `<details><summary>Computer strength</summary>
     <p>Higher values make the computer play stronger moves. At 2000, it always chooses a move it considers best.</p>
     ${colors.map((c) => strengthSlider(c, g.blunder[c])).join('')}
     <div class="control"><small>100 · Weaker</small><small>Stronger · 2000</small></div>
-    <button type="button" class="option" id="setAll">Set all to 1000</button></details>
-    ${fresh ? '' : '<p>Change who controls active colors without restarting. Rule changes require a new game.</p>'}`
+    <button type="button" class="option" id="setAll">Set all to 1000</button></details>`
 }
 export function setup(g: Config) {
   const r = g.rules
   return `${select('mode', 'Play style', r.doubles ? 2 : r.partner ? 1 : 0, ['Individual', 'Allies · separate turns', 'Doubles · shared turns'])}
     ${select('partner', 'Red partners with', r.partner || 2, names)}
-    ${controllers(g, true)}
+    ${controllers(g, true)}${computerStrength(g)}
     <details><summary>Game rules</summary>
-    ${select('type', 'Game', r.gameType - 1, ['Classic', 'Elimination'])}
+    ${select('type', 'Game type', r.gameType - 1, ['Classic', 'Elimination'])}
     <label class="control">Pegs per color<select name="total">${pegOptions(1, 4, r.totalPegs)}</select></label>
-    <label class="control">Already on track<select name="start">${pegOptions(0, r.totalPegs, r.pegsOnStart)}</select></label>
-    ${select('stars', 'Safe squares', r.ignoreStars, ['All stars', 'Starts only', 'Other stars', 'None'])}
-    ${check('jump', 'Allow jumping opposing pairs', r.jumpDouble)}${check('kill', 'Require a capture before the last peg leaves the main track', r.killForHome)}
-    </details><details><summary>Dice & bonus rolls</summary>
-    ${number('bias', 'Chance of six (out of 120)', r.probOfSix, 1, 119)}
-    <p>20 gives a fair die. Roll again after:</p>
-    ${['Rolling a six', 'Capturing', 'Reaching the center', 'No possible opening move'].map((label, i) => check('bonus' + i, label, !!(r.extraThrows & (1 << i)))).join('')}
-    ${check('discard', 'Discard three consecutive sixes', r.discard3Sixes)}</details>`
+    <label class="control">Pegs starting on track<select name="start">${pegOptions(0, r.totalPegs, r.pegsOnStart)}</select></label>
+    ${select('stars', 'Safe squares', r.ignoreStars, ['All stars', 'Starting squares only', 'Stars except starting squares', 'None'])}
+    ${check('jump', 'Allow pegs to jump over enemy pairs', r.jumpDouble)}
+    ${check('kill', 'Require a capture before your last peg can enter the home lane', r.killForHome)}
+    </details><details><summary>Rolls & turns</summary>
+    <div class="rule-group">Earn an extra roll when you…</div>
+    ${['Roll a six', 'Capture an opponent’s peg', 'Bring a peg to the center'].map((label, i) => check('bonus' + i, label, !!(r.extraThrows & (1 << i)))).join('')}
+    <div class="rule-group">Special rules</div>
+    <div id="sixRule">${check('discard', 'Discard three consecutive sixes and roll again', r.discard3Sixes)}</div>
+    ${check('bonus3', 'Keep rolling until you can make your first move of the turn', !!(r.extraThrows & 8))}</details>
+    <details><summary>Dice probability</summary>
+    <div class="probability">
+      <label for="bias">Chance of rolling a six</label>
+      <output for="bias">${dieLabel(r.probOfSix)}</output>
+      <input id="bias" name="bias" type="range" min="1" max="119" value="${r.probOfSix}">
+    </div>
+    <button type="button" class="option" id="fairDie">Reset to fair die</button></details>`
 }
 export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
   const field = (name: string) => form.elements.namedItem(name) as HTMLSelectElement
@@ -144,11 +163,27 @@ export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
       group.querySelector('.dot')!.outerHTML = marker
       row.querySelector('.seat-name')!.innerHTML = marker + name
       row.setAttribute('aria-label', name)
-      row.querySelector<HTMLInputElement>('input[value="0"]')!.disabled = !!mode || !fresh
+      if (fresh) row.querySelector<HTMLInputElement>('input[value="0"]')!.disabled = !!mode
       if (mode && !+player.value) player.value = '2'
     }
   }
   if (fresh) {
+    const six = form.querySelector<HTMLInputElement>('[name="bonus0"]')!
+    const updateSix = () => { form.querySelector<HTMLElement>('#sixRule')!.hidden = !six.checked }
+    six.onchange = updateSix
+    updateSix()
+    const bias = form.querySelector<HTMLInputElement>('#bias')!
+    const updateBias = () => {
+      const label = dieLabel(bias.valueAsNumber)
+      form.querySelector<HTMLOutputElement>('output[for="bias"]')!.value = label
+      bias.setAttribute('aria-valuetext', label)
+    }
+    bias.oninput = updateBias
+    form.querySelector<HTMLButtonElement>('#fairDie')!.onclick = () => {
+      bias.value = '20'
+      updateBias()
+    }
+    updateBias()
     const total = field('total')
     const start = field('start')
     total.onchange = () => {
@@ -203,20 +238,21 @@ export function readConfig(form: HTMLFormElement, g: Config, prefs?: Preferences
 }
 export function changedRules({ rules: r }: Config) {
   const base = defaults.rules
-  const bonuses = ['six', 'capture', 'center', 'no-move'].flatMap((label, i) => {
+  const bonuses = ['six', 'capture', 'center'].flatMap((label, i) => {
     const bit = 1 << i
     const on = !!(r.extraThrows & bit)
     return on === !!(base.extraThrows & bit) ? [] : [`${on ? 'Bonus' : 'No bonus'} on ${label}`]
   })
   return [
     r.gameType !== base.gameType && 'Elimination',
-    r.totalPegs !== base.totalPegs && `${r.totalPegs} ${r.totalPegs === 1 ? 'peg' : 'pegs'}`,
+    r.totalPegs !== base.totalPegs && pegCount(r.totalPegs),
     r.pegsOnStart !== base.pegsOnStart && `${r.pegsOnStart} on track at start`,
     ['', 'Safe: starts only', 'Safe: other stars only', 'No safe stars'][r.ignoreStars],
     r.jumpDouble && 'Pairs can be jumped',
-    r.killForHome && 'Capture to finish',
-    r.probOfSix !== base.probOfSix && `Six ${r.probOfSix}/120`,
+    r.killForHome && 'Capture before last peg enters home lane',
+    r.probOfSix !== base.probOfSix && `Six chance: ${sixChance(r.probOfSix)}`,
     ...bonuses,
+    !!(r.extraThrows & 8) && 'Retry if unable to move',
     // Without a bonus on six, three in a row cannot happen.
     r.discard3Sixes !== base.discard3Sixes && !!(r.extraThrows & 1) && 'Three sixes kept',
   ].filter((item): item is string => !!item)
@@ -227,16 +263,21 @@ export function customRules(g: Config) {
 }
 export function instructions(g: Config) {
   const r = g.rules
-  const bonuses = ['a six', 'a capture', 'reaching the center', 'no opening move'].filter(
+  const bonuses = ['roll a six', 'capture an opponent’s peg', 'bring a peg to the center'].filter(
     (_, i) => r.extraThrows & (1 << i),
   )
+  const safe = ['All stars are safe.', 'Only starting squares are safe.', 'All stars except starting squares are safe.', 'No squares are safe.'][r.ignoreStars]
+  const start = r.pegsOnStart ? `Each color starts with ${pegCount(r.pegsOnStart)} on the track. ` : ''
   const custom = customRules(g)
-  return `${custom.length ? `<p class="custom-rules"><b>Custom rules:</b> ${custom.join(' · ')}</p>` : ''}<b>${r.gameType === 1 ? 'Classic' : 'Elimination'} · ${r.totalPegs} pegs per color</b>
-    <p>Tap the big die to roll, pass or make the only legal move. When there’s a choice, use the board. Roll a six to bring a peg out. Complete all rolls, then select a peg. The numbers on its destinations show which roll each move spends. Tap a destination to move. If two rolls reach it, choose one in the dialog. You can also tap a small die to filter moves and tap it again to clear the filter. With Auto-play on, turns with no legal moves pass automatically. Otherwise, tap Pass or the big die.</p>
+  return `${custom.length ? `<p class="custom-rules"><b>Custom rules:</b> ${custom.join(' · ')}</p>` : ''}<b>${r.gameType === 1 ? 'Classic' : 'Elimination'} · ${pegCount(r.totalPegs)} per color</b>
+    <p>${start}Tap the big die to roll, pass or make the only legal move. When there’s a choice, use the board. Roll a six to bring a peg out. Complete all rolls, then select a peg. The numbers on its destinations show which roll each move spends. Tap a destination to move. If two rolls reach it, choose one in the dialog. You can also tap a small die to filter moves and tap it again to clear the filter. With Auto-play on, turns with no legal moves pass automatically. Otherwise, tap Pass or the big die.</p>
     <p>Travel clockwise. At your color’s lane, turn toward the center or go around again. Finish by exact roll.${r.killForHome ? ' Your last peg on the outer track needs a capture by your side to enter the lane.' : ''}</p>
-    <b>Pairs & captures</b><p>Move a pair half the distance of an even roll. Land on exactly as many opposing pegs as you moved to ${r.gameType === 1 ? 'send them back to their yard' : 'remove them permanently'}. Stars protect pegs.${!r.jumpDouble ? ' Single pegs cannot jump enemy pairs outside stars.' : ''}</p>
+    <b>Pairs & captures</b><p>Move a pair half the distance of an even roll. Land on exactly as many opposing pegs as you moved to ${r.gameType === 1 ? 'send them back to their yard' : 'remove them permanently'}. ${safe}${!r.jumpDouble ? ' Single pegs cannot jump enemy pairs on unsafe squares.' : ''}</p>
     ${r.partner ? `<p>Red and ${names[mate(g, 0)]} are partners; the other two colors are allied. ${r.doubles ? 'Each side moves both colors and ranks together.' : 'Each color moves and ranks separately.'}</p>` : ''}
-    <b>Bonus rolls</b><p>${bonuses.length ? 'Roll again after ' + bonuses.join(', ') + '.' : 'No bonuses.'} ${r.discard3Sixes && r.extraThrows & 1 ? 'Three consecutive sixes are discarded.' : ''} Six chance: ${r.probOfSix}/120.</p>
+    <b>Rolls & turns</b><p>${bonuses.length ? 'Roll again when you ' + new Intl.ListFormat('en', { type: 'disjunction' }).format(bonuses) + '.' : 'No bonus rolls.'}
+    ${r.discard3Sixes && r.extraThrows & 1 ? 'Discard three consecutive sixes and roll again.' : ''}
+    ${r.extraThrows & 8 ? 'If you haven’t moved yet this turn and no move is possible, roll again until you can move.' : ''}
+    Chance of rolling a six: ${dieLabel(r.probOfSix)}.</p>
     <p>${r.gameType === 1 ? 'Finish all your pegs first to win. When only one side remains, the podium shows the final places. Choose Continue playing to finish the remaining pegs.' : 'Rank by pegs finished. A side with no pegs left in play is done. Standings are final only after all sides finish.'}</p>
     <details class="shortcuts"><summary>Keyboard shortcuts</summary><p>Space: next action · H: hint · Ctrl+Z: undo · Ctrl+Shift+Z: redo · F2: new game. Undo pauses automatic play.</p></details>`
 }
