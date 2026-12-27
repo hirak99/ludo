@@ -87,8 +87,11 @@ export class Room {
     const age = now - this.created
     const idle = now - this.activity
     if (age >= 86400000 || idle >= 7200000) return true
-    if (this.started) return !!standings(this.game) && idle >= 1800000
-    return age >= 1800000 || Object.keys(this.labels).every((c) => now - this.away[+c] >= 600000)
+    if (this.finished) return idle >= 1800000
+    if (!this.started && age >= 1800000) return true
+    // Only claimed human seats count. Spectators and CPU turns cannot keep a room alive.
+    const grace = this.started ? 600000 : 300000
+    return Object.keys(this.labels).every((c) => now - this.away[+c] >= grace)
   }
 
   join(seat: number, name: string): Credentials {

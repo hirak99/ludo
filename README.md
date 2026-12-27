@@ -41,7 +41,7 @@ Use Node 24+ for built-in SQLite. Restart with the same host and port to recover
 
 A disconnected player is marked offline after 10 seconds. A silent network failure can take an additional 15–30 seconds to detect. After one minute away, hosting passes to the first connected human in seat order. After two minutes, the host may permanently replace an offline seat with a computer. Rejoining before replacement keeps the seat, not necessarily the host role.
 
-Rooms expire after 10 minutes empty in the lobby, 30 minutes waiting, 2 hours without game actions, 30 minutes after finishing, or 24 hours total. Limits per source IP: 3 active rooms created, 5 creations per 10 minutes and 12 connections. There are 100 rooms and 512 connections per listener, 12 spectator connections per room, and a 4 KiB message limit. Each connection can send 10 messages/second with a burst of 20. The development listener uses socket addresses, not proxy headers.
+When all human players disconnect, a lobby expires after 5 minutes and an ongoing game after 10 minutes. Rejoining resets this timer; spectators and computer turns do not. Other limits: 30 minutes waiting in the lobby, 2 hours without game actions, 30 minutes after finishing, or 24 hours total, whichever applies first. Limits per source IP: 30 active rooms created, 30 creations per 10 minutes and 50 connections. There are 500 rooms and 512 connections per listener, 12 spectator connections per room, and a 4 KiB message limit. Each connection can send 10 messages/second with a burst of 20. The development listener uses socket addresses, not proxy headers.
 
 ### Standalone multiplayer backend
 

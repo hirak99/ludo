@@ -55,7 +55,8 @@ export function monitor(button: HTMLButtonElement, setup = false) {
   const note = document.createElement('p')
   note.className = 'connection-note'
   note.setAttribute('role', 'status')
-  button.parentElement!.insertAdjacentElement(setup ? 'beforebegin' : 'afterbegin', note)
+  if (setup) dialog.querySelector('.dialogHeader')!.append(note)
+  else button.before(note)
   let controller: AbortController | undefined
   let timer: number | undefined
   let available = false

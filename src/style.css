@@ -636,12 +636,15 @@ body:has(dialog[open]) {
 }
 .dialogTitle,
 #buttons {
+  padding: 14px 22px;
+}
+.dialogHeader,
+#buttons {
   position: sticky;
   background: var(--paper);
-  padding: 14px 22px;
   z-index: 1;
 }
-.dialogTitle {
+.dialogHeader {
   top: 0;
   border-bottom: 1px solid var(--line);
 }
@@ -665,9 +668,7 @@ body:has(dialog[open]) {
   color: #ab302a;
   overflow-wrap: anywhere;
 }
-form > .connection-note {
-  padding-inline: 22px;
-}
+
 [data-connection='ready']::before,
 [data-connection='failed']::before {
   content: '';
@@ -684,9 +685,13 @@ form > .connection-note {
 [data-connection='failed']::before {
   background: #e06656;
 }
-#error {
-  color: #ab302a;
-  padding-inline: 22px;
+#error:not(:empty),
+.dialogHeader .connection-note:not(:empty) {
+  color: #96372f;
+  background: #fff0ec;
+  margin: 0;
+  padding: 9px 22px;
+  overflow-wrap: anywhere;
 }
 .control,
 .check {

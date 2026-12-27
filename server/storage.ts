@@ -31,7 +31,7 @@ export class Storage {
   allowCreation(ip: string) {
     this.prune()
     const count = this.db.prepare('SELECT COUNT(*) AS n FROM creations WHERE ip=?').get(ip)!
-    if (Number(count.n) >= 5) return false
+    if (Number(count.n) >= 30) return false
     this.db.prepare('INSERT INTO creations VALUES (?,?)').run(ip, Date.now())
     return true
   }

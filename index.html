@@ -71,12 +71,14 @@
     </footer>
     <dialog aria-labelledby="title">
       <form id="form">
-        <div class="dialogTitle">
-          <h2 id="title"></h2>
-          <button type="button" id="close" aria-label="Close">×</button>
+        <div class="dialogHeader">
+          <div class="dialogTitle">
+            <h2 id="title"></h2>
+            <button type="button" id="close" aria-label="Close">×</button>
+          </div>
+          <div id="error" role="alert"></div>
         </div>
         <div id="content"></div>
-        <div id="error" role="alert"></div>
         <div id="buttons"></div>
       </form>
     </dialog>

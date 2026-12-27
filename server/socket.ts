@@ -123,7 +123,7 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
       return
     }
     const ip = clientAddress(req, policy)
-    if (!ip || (connections.get(ip) ?? 0) >= 12 || sockets.clients.size >= 512) return socket.destroy()
+    if (!ip || (connections.get(ip) ?? 0) >= 50 || sockets.clients.size >= 512) return socket.destroy()
     sockets.handleUpgrade(req, socket, head, (peer) => connect(peer, ip))
   })
   const heartbeat = setInterval(() => {
@@ -186,12 +186,13 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
         const cmd: Command = JSON.parse(raw.toString())
         if (!channel) {
           if (cmd.type === 'create') {
-            if (rooms.size >= 100) throw Error('Server full')
-            if ([...rooms.values()].filter((c) => c.creator === ip && !c.room.finished).length >= 3)
-              throw Error('Three active rooms already on this network')
+            if (rooms.size >= 500) throw Error('Server full. Try again later.')
+            if ([...rooms.values()].filter((c) => c.creator === ip && !c.room.finished).length >= 30)
+              throw Error('This network already has 30 active rooms. Try again later.')
             const room = new Room(cmd)
             const credentials = room.join(cmd.seat, cmd.name)
-            if (!storage.allowCreation(ip)) throw Error('Room creation limit reached. Try again later.')
+            if (!storage.allowCreation(ip))
+              throw Error('This network created 30 rooms in 10 minutes. Please wait before creating another.')
             channel = new Channel(room, ip, storage)
             rooms.set(room.id, channel)
             seat = cmd.seat
