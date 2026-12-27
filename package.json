@@ -7,11 +7,13 @@
     "dev": "vite",
     "dev:online": "vite --config server/vite.config.ts",
     "build": "tsc --noEmit && vite build --base ./",
+    "build:server": "esbuild server/index.ts --bundle --platform=node --target=node24 --format=cjs --outfile=build/server.cjs",
     "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
     "prettier": "^3.10.3",
     "typescript": "~5.9.3",
     "vite": "^7.2.0",

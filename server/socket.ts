@@ -1,5 +1,6 @@
 import { WebSocket, WebSocketServer } from 'ws'
-import type { Server } from 'node:http'
+import type { IncomingMessage, Server } from 'node:http'
+import { isIP } from 'node:net'
 import type { Command, Reply } from '../src/multiplayer/protocol'
 import { Room } from './room'
 import { Storage } from './storage'
@@ -74,7 +75,34 @@ class Channel {
   }
 }
 
-export function attachRooms(server: Server, path = ':memory:') {
+export interface AccessPolicy {
+  origins: readonly string[]
+  behindProxy: boolean
+}
+
+// Production trusts exactly one local proxy. It must append the real address
+// or replace X-Forwarded-For, never pass the incoming header through unchanged.
+export function clientAddress(
+  req: { headers: IncomingMessage['headers']; socket: { remoteAddress?: string } },
+  policy?: AccessPolicy,
+) {
+  const remote = req.socket.remoteAddress
+  const origin = req.headers.origin
+  if (!remote || !origin) return
+  if (!policy) {
+    if (origin === `http://${req.headers.host}` || origin === `https://${req.headers.host}`) return remote
+    return
+  }
+  if (!policy.origins.includes(origin)) return
+  if (!policy.behindProxy) return remote
+  if (remote !== '127.0.0.1') return
+  const header = req.headers['x-forwarded-for']
+  if (typeof header !== 'string') return
+  const ip = header.split(',').at(-1)!.trim()
+  if (isIP(ip)) return ip
+}
+
+export function attachRooms(server: Server, path = ':memory:', policy?: AccessPolicy) {
   const storage = new Storage(path)
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096 })
   const rooms = new Map<string, Channel>()
@@ -90,13 +118,12 @@ export function attachRooms(server: Server, path = ':memory:') {
     if (channel.save()) channel.schedule()
   }
   server.on('upgrade', (req, socket, head) => {
-    if (req.url !== '/rooms') return
-    const origin = req.headers.origin
-    if (origin !== `http://${req.headers.host}` && origin !== `https://${req.headers.host}`)
-      return socket.destroy()
-    // Direct development connections only. Do not trust client-supplied proxy headers.
-    const ip = req.socket.remoteAddress || 'unknown'
-    if ((connections.get(ip) ?? 0) >= 12 || sockets.clients.size >= 512) return socket.destroy()
+    if (req.url !== '/rooms') {
+      if (policy) socket.destroy() // Vite handles its own upgrade requests in development.
+      return
+    }
+    const ip = clientAddress(req, policy)
+    if (!ip || (connections.get(ip) ?? 0) >= 12 || sockets.clients.size >= 512) return socket.destroy()
     sockets.handleUpgrade(req, socket, head, (peer) => connect(peer, ip))
   })
   const heartbeat = setInterval(() => {
@@ -127,6 +154,11 @@ export function attachRooms(server: Server, path = ':memory:') {
     sockets.close()
     storage.close()
   })
+  // HTTP server.close() alone does not close upgraded WebSocket connections.
+  return () => {
+    for (const peer of sockets.clients) peer.close(1001, 'Restarting')
+    server.close()
+  }
   function connect(peer: WebSocket, ip: string) {
     let channel: Channel | undefined
     let seat: number | null = null

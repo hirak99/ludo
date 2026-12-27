@@ -18,7 +18,7 @@ From my [old README](https://github.com/hirak99/ludogame/blob/master/Ludo/Readme
 
 > Sorry for not providing network support. I do not know anything about network since I do not have much oppertunity to experiment with network (thanks to bulky phone bills-associated with the Internet).
 
-The phone bills are no longer the problem. You still have to share a board, though! Play against the computer or pass the device around. There’s no online multiplayer.
+The phone bills are no longer the problem. You still have to share a board, though! Play against the computer or pass the device around. Online multiplayer is also available as a self-hosted preview (see below).
 
 The new version uses TypeScript and SVG. I used AI assistance for the port, including translating the original computer player’s [move-scoring code](https://github.com/hirak99/ludogame/blob/master/Ludo/Moves.cpp). The game itself runs entirely in your browser.
 
@@ -35,13 +35,29 @@ Open the local address printed by Vite. `npm test` runs the engine, simulation a
 
 ### Multiplayer development preview
 
-Run `npm run dev:online` instead of `npm run dev`. Choose **New game → Create online game**. Your seat is one of the open colors. Copy the room link into a different browser profile or private window, claim another seat, then start from the host window. Opening the link in the same profile resumes your own seat.
+Run `npm run dev:online` instead of `npm run dev`. Choose **New game → Create online game**. Choose **You** on your color (or pair in doubles). Your previous seat becomes **Open** for a friend. Copy the room link into a different browser profile or private window, claim another seat, then start from the host window. Opening the link in the same profile resumes your own seat.
 
 Use Node 24+ for built-in SQLite. Restart with the same host and port to recover rooms. Each listener stores its own private SQLite database in `$XDG_STATE_HOME/ludo` (default `~/.local/state/ludo`), outside the web root. It contains seat credentials and reserved rolls. Do not publish it or run two servers against one file. Keep the development server private; this is not a public deployment.
 
 A disconnected player is marked offline after 10 seconds. A silent network failure can take an additional 15–30 seconds to detect. After one minute away, hosting passes to the first connected human in seat order. After two minutes, the host may permanently replace an offline seat with a computer. Rejoining before replacement keeps the seat, not necessarily the host role.
 
 Rooms expire after 10 minutes empty in the lobby, 30 minutes waiting, 2 hours without game actions, 30 minutes after finishing, or 24 hours total. Limits per source IP: 3 active rooms created, 5 creations per 10 minutes and 12 connections. There are 100 rooms and 512 connections per listener, 12 spectator connections per room, and a 4 KiB message limit. Each connection can send 10 messages/second with a burst of 20. The development listener uses socket addresses, not proxy headers.
+
+### Standalone multiplayer backend
+
+Use Node 24+ and run `npm run build:server` after `npm ci`. The resulting `build/server.cjs` includes `ws` and the shared engine; it does not need Vite or a runtime `node_modules` directory.
+
+```sh
+mkdir -p -m 700 "$HOME/.local/state/ludo"
+LUDO_DB="$HOME/.local/state/ludo/standalone.sqlite" \
+LUDO_ORIGINS=http://127.0.0.1:4173 node build/server.cjs
+```
+
+The service listens only on `127.0.0.1:8787` (`LUDO_PORT` to override), with `GET /health` and WebSocket `/rooms`. For a local client, run `VITE_ROOMS_URL=ws://127.0.0.1:8787/rooms npm run dev -- --host 127.0.0.1 --port 4173 --strictPort`. Keep room databases private and outside the checkout.
+
+For HTTPS sites, set `VITE_ROOMS_URL` to the full `wss://` endpoint **at frontend build time**. For GitHub Pages the workflow reads the `VITE_ROOMS_URL` Actions repository variable. This URL is public in the generated client; never include credentials. Without it, ordinary release builds remain local-only. Set `LUDO_ORIGINS` to comma-separated exact browser origins, not URLs with paths. Leave `LUDO_PROXY=0` unless a trusted loopback reverse proxy overwrites or appends the actual client address to `X-Forwarded-For`. With `LUDO_PROXY=1` only the last address is used and requests without a valid address are rejected.
+
+`bash deploy/release.sh` runs tests and builds a checksummed server release without transferring it. `--apply user@host` installs and activates it on a prepared Linux system with a `ludo` user, `/opt/ludo/runtime/node`, `/opt/ludo/releases/`, `/etc/ludo/server.env`, port 8787 and non-interactive sudo. Review the scripts and back up SQLite before updates. The release script does not configure DNS, TLS, firewalls or the public frontend.
 
 ## Play
 

@@ -1,0 +1,38 @@
+[Unit]
+Description=Ludo multiplayer rooms
+After=network.target
+
+[Service]
+Type=exec
+User=ludo
+Group=ludo
+WorkingDirectory=/opt/ludo/current
+EnvironmentFile=/etc/ludo/server.env
+ExecStart=/opt/ludo/runtime/node /opt/ludo/current/server.cjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+StateDirectory=ludo
+StateDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+TasksMax=64
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

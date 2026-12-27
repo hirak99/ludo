@@ -1,5 +1,5 @@
 import { defaults, names, seats, mate, type Config } from '../engine/types'
-import { setup, wireSetup, readConfig, dot } from '../ui/setup'
+import { setup, wireSetup, readConfig, readOnlineSeat, dot } from '../ui/setup'
 import type { Command, Reply, Snapshot } from './protocol'
 
 const byId = (id: string) => document.getElementById(id)!
@@ -62,36 +62,20 @@ export class Online {
       const config = { ...defaults, players: [1, 0, 1, 0] }
       this.panel(
         'New online game',
-        nameField +
-          `<label class="control">Your seat<select id="mySeat"></select></label>` +
-          setup(config).replaceAll('>Human<', '>Open<'),
+        nameField + setup(config, true),
         'Create room',
         () => {
-          const choice = byId('mySeat') as HTMLSelectElement
-          if (!choice.value) throw Error('Choose at least one open seat.')
           this.pending = {
             type: 'create',
             config: readConfig(form, config),
             name: rememberName(),
-            seat: Number(choice.value),
+            seat: readOnlineSeat(form),
             delay,
           }
           this.connect()
         },
       )
       wireSetup(form, config, true)
-      const update = () => {
-        const choice = byId('mySeat') as HTMLSelectElement
-        const old = choice.value
-        choice.replaceChildren()
-        form.querySelectorAll<HTMLElement>('[data-seat]:not([hidden])').forEach((row) => {
-          if (row.querySelector<HTMLInputElement>('input:checked')?.value === '1')
-            choice.add(new Option(row.querySelector('.seat-name')!.textContent!, row.dataset.seat))
-        })
-        if ([...choice.options].some((o) => o.value === old)) choice.value = old
-      }
-      form.onchange = update
-      update()
     } else {
       this.panel('Joining room', '<p>Connecting…</p>')
       this.connect()
@@ -245,7 +229,7 @@ export class Online {
   private connect() {
     if (this.socket && this.socket.readyState < 2) return
     const socket = (this.socket = new WebSocket(
-      `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`,
+      import.meta.env.VITE_ROOMS_URL || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rooms`,
     ))
     socket.onopen = () => {
       if (this.id)

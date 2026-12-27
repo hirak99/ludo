@@ -77,15 +77,21 @@ function speedPicker(delay: number) {
   return `<div class="control seat" role="radiogroup" aria-label="Game speed" style="--seat:var(--ink)">
     <span class="seat-name">Game speed</span><span class="segments">${choices}</span></div>`
 }
-function seatPicker(c: number, value: number, fresh: boolean) {
-  const options: [string, number][] = [['Human', 1], ['Computer', 2]]
+// UI-only value: the server receives a human seat plus a separate host index.
+const you = 3
+function seatPicker(c: number, value: number, fresh: boolean, online: boolean) {
+  const options: [string, number][] = online
+    ? [['Open', 1], ['You', you], ['<span class="full-cpu">Computer</span><span class="short-cpu">CPU</span>', 2]]
+    : [['Human', 1], ['Computer', 2]]
   if (fresh) options.unshift(['Off', 0])
   const choices = segments(`player${c}`, value, options)
   return `<div class="control seat" data-seat="${c}" role="radiogroup" aria-label="${names[c]}" style="--seat:${inks[c]}">
     <span class="seat-name">${dot(c)}${names[c]}</span><span class="segments">${choices}</span></div>`
 }
-function controllers(g: Config, fresh: boolean) {
-  return `<div id="controllers">${colors.map((c) => seatPicker(c, g.players[c], fresh)).join('')}</div>`
+function controllers(g: Config, fresh: boolean, online = false) {
+  return `<div id="controllers" class="${online ? 'online-seats' : ''}">${colors.map((c) =>
+    seatPicker(c, online && c === 0 ? you : g.players[c], fresh, online),
+  ).join('')}</div>`
 }
 function computerStrength(g: Config) {
   return `<details><summary>Computer strength</summary>
@@ -94,11 +100,11 @@ function computerStrength(g: Config) {
     <div class="control"><small>100 · Weaker</small><small>Stronger · 2000</small></div>
     <button type="button" class="option" id="setAll">Set all to 1000</button></details>`
 }
-export function setup(g: Config) {
+export function setup(g: Config, online = false) {
   const r = g.rules
   return `${select('mode', 'Play style', r.doubles ? 2 : r.partner ? 1 : 0, ['Individual', 'Allies · separate turns', 'Doubles · shared turns'])}
     ${select('partner', 'Red partners with', r.partner || 2, names)}
-    ${controllers(g, true)}${computerStrength(g)}
+    ${controllers(g, true, online)}${computerStrength(g)}
     <details><summary>Game rules</summary>
     ${select('type', 'Game type', r.gameType - 1, ['Classic', 'Elimination'])}
     <label class="control">Pegs per color<select name="total">${pegOptions(1, 4, r.totalPegs)}</select></label>
@@ -142,6 +148,8 @@ export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
       update(slider)
     }
   }
+  const onlineSeats = form.querySelector<HTMLElement>('.online-seats')
+  let hostColor = 0
   function change() {
     const mode = fresh ? +field('mode').value : g.rules.doubles ? 2 : g.rules.partner ? 1 : 0
     const partner = fresh ? +field('partner').value : g.rules.partner
@@ -149,6 +157,7 @@ export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
       field('partner').options[0].disabled = true
       field('partner').closest('label')!.hidden = mode === 0
     }
+    const hostSeat = mode === 2 ? Math.min(hostColor, hostColor ^ partner) : hostColor
     for (const c of colors) {
       const player = form.elements.namedItem('player' + c) as RadioNodeList
       const row = form.querySelector<HTMLElement>(`[data-seat="${c}"]`)!
@@ -163,9 +172,21 @@ export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
       group.querySelector('.dot')!.outerHTML = marker
       row.querySelector('.seat-name')!.innerHTML = marker + name
       row.setAttribute('aria-label', name)
-      if (fresh) row.querySelector<HTMLInputElement>('input[value="0"]')!.disabled = !!mode
-      if (mode && !+player.value) player.value = '2'
+      if (onlineSeats) {
+        if (c === hostSeat) player.value = String(you)
+        else if (+player.value === you) player.value = '1'
+        for (const input of row.querySelectorAll('input')) {
+          input.disabled = (c === hostSeat && +input.value !== you) || (!!mode && input.value === '0')
+        }
+      } else if (fresh) row.querySelector<HTMLInputElement>('input[value="0"]')!.disabled = !!mode
+      if (mode && !+player.value) player.value = onlineSeats ? '1' : '2'
     }
+  }
+  if (onlineSeats) onlineSeats.onchange = (event) => {
+    const input = event.target as HTMLInputElement
+    if (+input.value !== you) return
+    hostColor = Number(input.closest<HTMLElement>('[data-seat]')!.dataset.seat)
+    change()
   }
   if (fresh) {
     const six = form.querySelector<HTMLInputElement>('[name="bonus0"]')!
@@ -195,6 +216,11 @@ export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
   }
   change()
 }
+export function readOnlineSeat(form: HTMLFormElement) {
+  const seat = form.querySelector<HTMLElement>(`.online-seats [data-seat]:has(input[value="${you}"]:checked)`)
+  if (!seat) throw Error('Choose your seat.')
+  return Number(seat.dataset.seat)
+}
 export function readConfig(form: HTMLFormElement, g: Config, prefs?: Preferences): Config {
   const data = new FormData(form)
   const num = (key: string) => Number(data.get(key))
@@ -216,7 +242,8 @@ export function readConfig(form: HTMLFormElement, g: Config, prefs?: Preferences
   }
   for (const c of colors) {
     const seat = side(config, c)
-    config.players[c] = num('player' + seat)
+    const player = num('player' + seat)
+    config.players[c] = player === you ? 1 : player
     // Keep older saves' off-step or out-of-range values until explicitly edited.
     const slider = form.elements.namedItem('skill' + seat) as HTMLInputElement
     config.blunder[c] = slider.dataset.edited ? maxStrength - slider.valueAsNumber : g.blunder[seat]

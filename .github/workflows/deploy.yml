@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          VITE_ROOMS_URL: ${{ vars.VITE_ROOMS_URL }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

@@ -22,7 +22,7 @@ import { award, playerName, podium } from './ui/standings'
 import './ui/standings.css'
 import { navigate, Online } from './multiplayer/client'
 
-const multiplayer = import.meta.env.VITE_MULTIPLAYER
+const multiplayer = !!(import.meta.env.VITE_ROOMS_URL || import.meta.env.VITE_MULTIPLAYER)
 let online: Online | undefined
 
 const el = (id: string) => document.getElementById(id)!

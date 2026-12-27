@@ -195,7 +195,30 @@ aside,
   opacity: 0;
   pointer-events: none;
 }
-.seat .segments label span {
+.online-seats .segments {
+  max-width: 326px;
+  grid-template-columns: 1fr 1.2fr 1fr 1.6fr;
+}
+.online-seats .short-cpu {
+  display: none;
+}
+@media (max-width: 480px) {
+  .online-seats .full-cpu {
+    display: none;
+  }
+  .online-seats .short-cpu {
+    display: inline;
+  }
+  .online-seats .segments {
+    flex-basis: 166px;
+    gap: 2px;
+    grid-template-columns: 1fr 1.2fr 1fr 1fr;
+  }
+  .online-seats .seat {
+    column-gap: 6px;
+  }
+}
+.seat .segments label > span {
   justify-content: center;
   padding: 7px 4px;
   border-radius: 8px;
