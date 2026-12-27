@@ -111,8 +111,7 @@ export function setup(g: Config) {
     ${['Roll a six', 'Capture an opponent’s peg', 'Bring a peg to the center'].map((label, i) => check('bonus' + i, label, !!(r.extraThrows & (1 << i)))).join('')}
     <div class="rule-group">Special rules</div>
     <div id="sixRule">${check('discard', 'Discard three consecutive sixes and roll again', r.discard3Sixes)}</div>
-    ${check('bonus3', 'Keep rolling until you can make your first move of the turn', !!(r.extraThrows & 8))}</details>
-    <details><summary>Dice probability</summary>
+    ${check('bonus3', 'Keep rolling until you can make your first move of the turn', !!(r.extraThrows & 8))}
     <div class="probability">
       <label for="bias">Chance of rolling a six</label>
       <output for="bias">${dieLabel(r.probOfSix)}</output>
