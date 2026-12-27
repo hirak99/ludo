@@ -56,6 +56,10 @@ The original game did not save every setting. The importer infers peg counts fro
 - With capture-before-home enabled, the final track peg may enter without a capture if every opposing peg is already in a lane, finished or eliminated. Otherwise the last player could circle forever.
 - Shared-square doubles check each color’s own lane. Computer lookahead does not reuse spent dice; equally ranked hints are chosen uniformly. These fixes and the browser’s random number generator mean play is not a move-for-move replay of the Windows executable.
 
+## Documentation
+
+- [ADR 0001: Online multiplayer](docs/adr/0001-online-multiplayer.md) — design and trade-offs for link-based play.
+
 ## Source map
 
 - `src/engine/types.ts`: original color order (red, green, yellow, blue), shared state and rules. Positions 0–51 form the track, 52–71 the four lanes, 72–75 the yards, 76 the finish, and 255 an absent peg. Six probability is measured in 120ths.
