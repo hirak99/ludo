@@ -398,6 +398,10 @@ function render() {
   const places = standings(game)
   el('results').hidden = !places
   el('turnCard').hidden = !!places
+  // Not `online.mine`, which drops out while a move is on its way to the server.
+  const yours = !places && !!online && online.state!.seat === game.turn
+  el('turnCard').classList.toggle('yours', yours)
+  document.title = yours ? '● Your turn · Ludo' : 'Ludo · Arnab Bose'
   button('undo').disabled = button('rewind').disabled = !undo.length
   button('redo').disabled = !redo.length
   if (places) {
@@ -448,7 +452,9 @@ function render() {
   button('mobileHelp').setAttribute('aria-label', custom ? 'How to play · Custom rules' : 'How to play')
   button('autoplay').setAttribute('aria-checked', String(!paused))
   el('turnCard').style.setProperty('--active', inks[turn])
-  el('turn').textContent = (online?.state?.names[turn] || playerName(game, turn)) + '’s turn'
+  el('turn').textContent = yours
+    ? 'Your turn'
+    : (online?.state?.names[turn] || playerName(game, turn)) + '’s turn'
   const bonus = !landing && game.canRoll && (game.dice.length > 0 || !game.firstMove || !!game.reroll)
   el('turnCard').classList.toggle('bonus', bonus)
   function nextAction(): [string, string] {
