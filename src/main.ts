@@ -320,26 +320,32 @@ function startHold() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
   current.delay = window.setTimeout(() => {
     if (online?.mine) online.send({ type: 'press', revision: online.state!.revision })
-    let face = game.lastRoll || 6
-    dieButton.classList.remove('rolling')
-    dieButton.classList.add('spinning')
-    current.spin = window.setInterval(() => {
-      face = 1 + ((face + Math.floor(Math.random() * 5)) % 6)
-      dieButton.classList.toggle('six', face === 6)
-      dieButton.innerHTML = pips(face)
-      // Wander off center; `translate` composes with the spin's transform.
-      const jitter = () => Math.round((Math.random() - 0.5) * 14)
-      dieButton.style.translate = `${jitter()}px ${jitter()}px`
-    }, 90)
+    current.spin = spinDie()
   }, holdMs)
+}
+function spinDie() {
+  let face = game.lastRoll || 6
+  dieButton.classList.remove('rolling')
+  dieButton.classList.add('spinning')
+  return window.setInterval(() => {
+    face = 1 + ((face + Math.floor(Math.random() * 5)) % 6)
+    dieButton.classList.toggle('six', face === 6)
+    dieButton.innerHTML = pips(face)
+    // Wander off center; `translate` composes with the spin's transform.
+    const jitter = () => Math.round((Math.random() - 0.5) * 14)
+    dieButton.style.translate = `${jitter()}px ${jitter()}px`
+  }, 90)
+}
+function stopSpin(timer: number | undefined) {
+  clearInterval(timer)
+  dieButton.classList.remove('spinning')
+  dieButton.style.translate = ''
 }
 function endHold() {
   const ended = hold
   hold = null
   clearTimeout(ended?.delay)
-  clearInterval(ended?.spin)
-  dieButton.classList.remove('spinning')
-  dieButton.style.translate = ''
+  if (ended) stopSpin(ended.spin)
   return ended
 }
 function cancelHold() {
@@ -596,7 +602,7 @@ if (multiplayer && /^(#online|#room=)/.test(location.hash)) {
   let remoteSpin: number | undefined
   online = new Online(state => {
     endHold()
-    clearInterval(remoteSpin)
+    stopSpin(remoteSpin)
     dieButton.classList.remove('rolling')
     trail = state.trail
     prefs.delay = state.delay
@@ -604,13 +610,8 @@ if (multiplayer && /^(#online|#room=)/.test(location.hash)) {
     replace(state.game)
   }, () => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    clearInterval(remoteSpin)
-    dieButton.classList.add('spinning')
-    remoteSpin = window.setInterval(() => {
-      const face = 1 + Math.floor(Math.random() * 6)
-      dieButton.innerHTML = pips(face)
-      dieButton.classList.toggle('six', face === 6)
-    }, 90)
+    stopSpin(remoteSpin)
+    remoteSpin = spinDie()
   }, render)
   online.open(prefs.delay)
 } else {
