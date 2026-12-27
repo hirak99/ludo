@@ -54,3 +54,15 @@ it('counts addresses without storing them and discards the previous key each mon
   expect(JSON.stringify(hashes)).not.toContain('192.0.2')
   expect(db.prepare('SELECT month FROM visitor_keys').all()).toEqual([{ month: '2027-01' }])
 })
+
+it('adds one place per new address per day, unlinked to the address', () => {
+  const db = new DatabaseSync(':memory:')
+  const metrics = new Metrics(db, () => ({ country: 'FI', city: 'Helsinki' }))
+  const day = new Date('2026-12-28T10:00:00Z')
+  metrics.visitor('192.0.2.1', day)
+  metrics.visitor('192.0.2.1', day)
+  metrics.visitor('192.0.2.2', day)
+  expect(db.prepare('SELECT * FROM places').all()).toEqual([
+    { day: '2026-12-28', country: 'FI', city: 'Helsinki', visitors: 2 },
+  ])
+})

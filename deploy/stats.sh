@@ -34,6 +34,11 @@ table("Variants started", f"""
     GROUP BY style, type ORDER BY games DESC""")
 table("Distinct visitor addresses per day", f"""
     SELECT day, COUNT(*) AS visitors FROM visitors WHERE day >= {since} GROUP BY day ORDER BY day""")
+if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'places'").fetchone():
+    table(f"Where visitors were (last {days} days, one per address per day)", f"""
+        SELECT country, CASE city WHEN '' THEN '?' ELSE city END AS city, SUM(visitors) AS visitors
+        FROM places WHERE day >= {since} GROUP BY country, city ORDER BY visitors DESC, country LIMIT 30""")
+    print("IP geolocation by DB-IP (https://db-ip.com)")
 table("Distinct visitor addresses per month", """
     SELECT substr(day, 1, 7) AS month, COUNT(DISTINCT hash) AS visitors FROM visitors
     GROUP BY month ORDER BY month""")

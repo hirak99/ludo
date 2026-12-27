@@ -1,15 +1,23 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Room } from './room'
+import type { Place } from './geo'
 
 // One row per room, kept after the room is deleted. No names, invite IDs or addresses.
 export class Metrics {
-  constructor(private db: DatabaseSync) {
+  constructor(
+    private db: DatabaseSync,
+    private locate?: (ip: string) => Place | undefined,
+  ) {
     db.exec(`CREATE TABLE IF NOT EXISTS games (
       id TEXT PRIMARY KEY, created INTEGER NOT NULL, started INTEGER, ended INTEGER, outcome TEXT,
       humans INTEGER, computers INTEGER, spectators INTEGER NOT NULL DEFAULT 0, style TEXT, type TEXT
     ); CREATE TABLE IF NOT EXISTS visitors(day TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY(day, hash));
-    CREATE TABLE IF NOT EXISTS visitor_keys(month TEXT PRIMARY KEY, key BLOB NOT NULL);`)
+    CREATE TABLE IF NOT EXISTS visitor_keys(month TEXT PRIMARY KEY, key BLOB NOT NULL);
+    CREATE TABLE IF NOT EXISTS places(
+      day TEXT NOT NULL, country TEXT NOT NULL, city TEXT NOT NULL, visitors INTEGER NOT NULL,
+      PRIMARY KEY(day, country, city)
+    );`)
   }
   // The room ID is the invitation secret, so only its digest is kept.
   private key(room: Room) {
@@ -49,6 +57,12 @@ export class Metrics {
     this.db.prepare('INSERT OR IGNORE INTO visitor_keys VALUES (?,?)').run(month, randomBytes(32))
     const { key } = this.db.prepare('SELECT key FROM visitor_keys WHERE month=?').get(month)!
     const hash = createHmac('sha256', key as Uint8Array).update(ip).digest('hex')
-    this.db.prepare('INSERT OR IGNORE INTO visitors VALUES (?,?)').run(day, hash)
+    const { changes } = this.db.prepare('INSERT OR IGNORE INTO visitors VALUES (?,?)').run(day, hash)
+    // Places are daily totals, not linked to a visitor hash or a game.
+    const place = changes ? this.locate?.(ip) : undefined
+    if (place)
+      this.db
+        .prepare('INSERT INTO places VALUES (?,?,?,1) ON CONFLICT DO UPDATE SET visitors=visitors+1')
+        .run(day, place.country, place.city)
   }
 }

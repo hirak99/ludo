@@ -154,7 +154,13 @@ button('settings').onclick = () => {
   wireSetup(form, game, false)
 }
 for (const id of ['help', 'mobileHelp', 'mode'])
-  button(id).onclick = () => modal('How to play', instructions(game))
+  button(id).onclick = () => modal(
+      'How to play',
+      instructions(game) +
+        (multiplayer
+          ? '<p class="privacy">Online play records anonymous statistics, including approximate city. <a href="https://db-ip.com" target="_blank" rel="noopener">IP geolocation by DB-IP</a>.</p>'
+          : ''),
+    )
 button('autoplay').onclick = () => {
   paused = !paused
   persist()

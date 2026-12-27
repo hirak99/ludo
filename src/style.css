@@ -1266,3 +1266,7 @@ p {
 .bubble.emoji {
   font-size: 22px;
 }
+.privacy {
+  font-size: 12px;
+  color: var(--muted);
+}

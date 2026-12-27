@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
 import { Room } from './room'
 import { Metrics } from './metrics'
+import { locator } from './geo'
+import { dirname, join } from 'node:path'
 
 // One SQLite transaction per room update, including the private die reservation.
 export class Storage {
@@ -11,7 +13,7 @@ export class Storage {
     this.db.exec(`CREATE TABLE IF NOT EXISTS rooms (
       id TEXT PRIMARY KEY, creator TEXT NOT NULL, snapshot TEXT NOT NULL
     ); CREATE TABLE IF NOT EXISTS creations(ip TEXT NOT NULL, time INTEGER NOT NULL);`)
-    this.metrics = new Metrics(this.db)
+    this.metrics = new Metrics(this.db, path === ':memory:' ? undefined : locator(join(dirname(path), 'geoip.mmdb')))
   }
   restore() {
     return this.db
