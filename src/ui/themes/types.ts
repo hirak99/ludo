@@ -25,7 +25,7 @@ export interface BoardTheme {
   // Outline trails and highlights in white, to stay visible on solid colours.
   halo: boolean
   // How the die moves while held: whether it turns, and how far it wanders.
-  // Only a die that turns also tumbles when it lands.
+  // A die that does either also tumbles when it lands.
   hold: { spin: boolean; jitter: number }
   style: Partial<Record<StyleName, string>>
 }
