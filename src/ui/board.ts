@@ -1,7 +1,15 @@
-import { colors, inks, names, palette, star, type Game, type Move } from '../engine/types'
+import { colors, inks, names, palette, star, type Game, type Move, type Theme } from '../engine/types'
 import { pathSince, type TrailStep } from '../engine/trail'
+// The artwork of the original Windows game, enlarged without smoothing.
+import legacyBoard from './legacy/board.png'
+import legacyRed from './legacy/red.png'
+import legacyGreen from './legacy/green.png'
+import legacyYellow from './legacy/yellow.png'
+import legacyBlue from './legacy/blue.png'
 
 const size = 408
+const legacyFills = ['#f00', '#008000', '#ff0', '#00f']
+const legacyPegs = [legacyRed, legacyGreen, legacyYellow, legacyBlue]
 const ink = '#263552'
 const paper = '#fff9eb'
 const dark = ['#82312f', '#145741', '#865711', '#224d86']
@@ -185,9 +193,23 @@ function finish(): string {
     <path d="${starPath}" transform="translate(204 204)" fill="${ink}"/>`
 }
 
-function pieces(id: string, placed: Map<string, Placement>): string {
+// The old board paints every star, so fade the ones the rules have switched off.
+function legacyStars(game: Game): string {
+  return rects.slice(0, 52).map((area, position) => {
+    const start = position % 13 === 8
+    if ((!start && position % 13 !== 3) || star(game, position)) return ''
+    return rect(area, 0, `fill="${start ? legacyFills[Math.floor(position / 13)] : '#fff'}" opacity=".7"`)
+  }).join('')
+}
+
+function pieces(id: string, placed: Map<string, Placement>, theme: Theme): string {
   return Array.from(placed, ([key, { x, y, radius: r }]) => {
     const color = Number(key[0])
+    // The light rim keeps a peg visible on the old board's solid squares of its own color.
+    if (theme === 'legacy') return `<g transform="translate(${x} ${y})"><g data-peg="${key}">
+      <circle r="${r * 1.12}" fill="#fff"/>
+      <image href="${legacyPegs[color]}" x="${-r * 1.02}" y="${-r * 1.02}" width="${r * 2.04}" height="${r * 2.04}"/>
+    </g></g>`
     return `<g transform="translate(${x} ${y})"><g data-peg="${key}">
       <ellipse cx=".35" cy="${r * .34}" rx="${r * 1.04}" ry="${r * .82}" fill="#1b1620" opacity=".22"/>
       <circle cy="${r * .13}" r="${r}" fill="${dark[color]}"/>
@@ -204,14 +226,18 @@ function squareNumbers(): string {
 }
 
 // Paths lie under the pegs, which mark where they end; capture marks go over them.
-function trailPaths(trail: TrailStep[]): string {
+function trailPaths(trail: TrailStep[], halo: boolean): string {
   return trail.map(({ pegs, path }, i) => {
     const { color, index } = pegs[0]
     const points = path.map(p => waypoint(p, color, index))
     // A peg that moves twice leaves one joined path, marked only where it began.
     const joined = trail.slice(0, i).some(step => step.path.at(-1) === path[0] &&
       step.pegs.some(peg => peg.color === color && peg.index === index))
-    return `<g opacity=".5"><polyline points="${points.map(({ x, y }) => `${x},${y}`).join(' ')}" fill="none" stroke="${inks[color]}" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round" stroke-linejoin="round"/>
+    const line = points.map(({ x, y }) => `${x},${y}`).join(' ')
+    const under = halo
+      ? `<polyline points="${line}" fill="none" stroke="#fff" stroke-width="4.6" stroke-dasharray="0 6" stroke-linecap="round" stroke-linejoin="round"/>`
+      : ''
+    return `<g opacity="${halo ? '.75' : '.5'}">${under}<polyline points="${line}" fill="none" stroke="${inks[color]}" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round" stroke-linejoin="round"/>
       ${joined ? '' : `<circle cx="${points[0].x}" cy="${points[0].y}" r="8" fill="${palette[color]}" fill-opacity=".18" stroke="${inks[color]}" stroke-width="1.5" stroke-dasharray="3 2.5"/>`}</g>`
   }).join('')
 }
@@ -220,7 +246,8 @@ function trailPaths(trail: TrailStep[]): string {
 function endDot(state: BoardState, color: number, index: number, position: number, animation: Animation): void {
   const { x, y } = waypoint(position, color, index)
   const dot = state.svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'circle')
-  const attributes = { cx: x, cy: y, r: 4, fill: inks[color], opacity: .5 }
+  const halo = state.svg.classList.contains('legacy') ? { stroke: '#fff', 'stroke-width': 1.5, opacity: .8 } : {}
+  const attributes = { cx: x, cy: y, r: 4, fill: inks[color], opacity: .5, ...halo }
   for (const [name, value] of Object.entries(attributes)) dot.setAttribute(name, String(value))
   state.svg.querySelector('.ludo-ends')!.append(dot)
   animation.onfinish = () => dot.remove()
@@ -317,6 +344,7 @@ const styles = `<style>
   .ludo-board .ludo-hit { touch-action: manipulation; }
   .ludo-board .ludo-highlight, .ludo-board .ludo-focus, .ludo-board .ludo-roll { pointer-events: none; }
   .ludo-board .ludo-highlight { stroke-width: 1.8; }
+  .ludo-board.legacy .ludo-highlight { filter: drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .8px #fff); }
   .ludo-board .ludo-source { fill: currentColor; fill-opacity: .12; stroke: currentColor; }
   .ludo-board .ludo-target { fill: currentColor; fill-opacity: .17; stroke: currentColor; stroke-dasharray: 3 2; }
   .ludo-board .ludo-selected { fill: none; stroke: currentColor; stroke-width: 2.6; }
@@ -409,13 +437,14 @@ function animatePieces(state: BoardState, previous: BoardState, positions: Map<s
 export function renderBoard(
   host: HTMLElement, game: Game, sources: Move[], selected: number | null,
   targets: Move[], numbers: boolean, trail: TrailStep[], slide: number, onClick: (position: number) => void,
+  theme: Theme = 'modern',
 ): void {
   const previous = boards.get(host)
   const id = previous?.id ?? `ludo-board-${++boardId}`
   const groups = groupByPosition(game)
   const pegs = placements(groups)
   const svg = host.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  svg.setAttribute('class', 'ludo-board')
+  svg.setAttribute('class', `ludo-board ${theme}`)
   svg.setAttribute('style', 'display:block;width:100%;height:100%;user-select:none')
   svg.setAttribute('viewBox', '-5 -5 418 418')
   svg.setAttribute('role', 'group')
@@ -425,10 +454,10 @@ export function renderBoard(
     <g aria-hidden="true" pointer-events="none">
       <rect x="-3.5" y="-1" width="415" height="413" rx="15" fill="${ink}" opacity=".21"/>
       <rect x="-3" y="-3" width="414" height="414" rx="14" fill="url(#${id}-paper)" stroke="${ink}" stroke-width="1.25"/>
-      <rect x="-2" y="-2" width="412" height="412" rx="13" fill="url(#${id}-print)"/>
+      ${theme === 'legacy' ? `<image href="${legacyBoard}" x="-.5" y="-.5" width="409" height="409"/>${legacyStars(game)}` : `<rect x="-2" y="-2" width="412" height="412" rx="13" fill="url(#${id}-print)"/>
       <rect x=".2" y=".2" width="407.6" height="407.6" rx="11" fill="none" stroke="${ink}" stroke-opacity=".28" stroke-width=".7"/>
-      ${colors.map(c => yard(id, c)).join('')}${track(id, game)}${directions()}${finish()}
-      ${numbers ? squareNumbers() : ''}${trailPaths(trail)}<g class="ludo-ends"></g>${pieces(id, pegs)}${captureMarks(trail, groups)}${counts(groups)}
+      ${colors.map(c => yard(id, c)).join('')}${track(id, game)}${directions()}${finish()}`}
+      ${numbers ? squareNumbers() : ''}${trailPaths(trail, theme === 'legacy')}<g class="ludo-ends"></g>${pieces(id, pegs, theme)}${captureMarks(trail, groups)}${counts(groups)}
     </g>
     ${controls(groups, sources, selected, targets, game.turn)}`
 

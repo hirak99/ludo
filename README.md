@@ -22,6 +22,8 @@ The phone bills are no longer the problem. So the network support finally arrive
 
 The new version uses TypeScript and SVG. I used AI assistance for the port, including translating the original computer player’s [move-scoring code](https://github.com/hirak99/ludogame/blob/master/Ludo/Moves.cpp). Local games run entirely in your browser; online games are run by a small server.
 
+The board has two looks, chosen under **Settings** or when hosting: **Modern**, and **Legacy** with the artwork of the original game.
+
 ## Play online with friends
 
 Choose **New game → Host**, pick **You** on your color (or pair in doubles), set the other seats to **Friend** or give them to the computer, and create the room. Send the invite link to your friends; no account is needed. Anyone with the invite link can take an open seat, so share it only with people you want playing. To let others follow along, send the separate watch link from the waiting room or the **Share** button. The host starts the game. Once it is under way, anyone with the invite link can still take over a computer player.

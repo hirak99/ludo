@@ -1,4 +1,6 @@
-import { colors, defaults, inks, mate, names, palette, side, type Config } from '../engine/types'
+import { colors, defaults, inks, mate, names, palette, side, themes, type Config, type Theme } from '../engine/types'
+import { newGame } from '../engine/game'
+import { renderBoard } from './board'
 
 export const dot = (c: number) => `<i class="dot" style="--color:${palette[c]}"></i>`
 export const pairDot = (c: number, other: number) =>
@@ -34,11 +36,26 @@ export interface Preferences {
   forced: boolean
   autoComputer: boolean
   delay: number
+  theme: Theme
 }
-export const preferences: Preferences = { numbers: false, forced: false, autoComputer: true, delay: 1300 }
+export const preferences: Preferences =
+  { numbers: false, forced: false, autoComputer: true, delay: 1300, theme: 'modern' }
 
+function themePicker(theme: Theme) {
+  const choices = themes.map((t) =>
+    `<label><input type="radio" name="theme" value="${t}" ${t === theme ? 'checked' : ''}><span class="thumb" data-theme="${t}"></span><span>${t[0].toUpperCase()}${t.slice(1)}</span></label>`)
+  return `<div class="control themes" role="radiogroup" aria-label="Board"><span>Board</span>${choices.join('')}</div>`
+}
+// Small live boards, so the choices can never fall out of step with the real ones.
+function drawThumbnails(form: HTMLFormElement) {
+  for (const thumb of form.querySelectorAll<HTMLElement>('.thumb')) {
+    thumb.inert = true
+    renderBoard(thumb, newGame(defaults), [], null, [], false, [], 1, () => {}, thumb.dataset.theme as Theme)
+  }
+}
 export function settings(g: Config, prefs: Preferences) {
-  return `${speedPicker(prefs.delay)}
+  return `${themePicker(prefs.theme)}
+    ${speedPicker(prefs.delay)}
     ${check('numbers', 'Show square numbers', prefs.numbers)}
     <details open><summary>Automatic play</summary>
     ${check('forced', 'Play for me when only one move is possible', prefs.forced)}
@@ -100,10 +117,11 @@ function computerStrength(g: Config) {
     <div class="control"><small>100 · Weaker</small><small>Stronger · 2000</small></div>
     <button type="button" class="option" id="setAll">Set all to 1000</button></details>`
 }
-export function setup(g: Config, online = false) {
+export function setup(g: Config, online = false, theme: Theme = 'modern') {
   const r = g.rules
   return `${select('mode', 'Play style', r.doubles ? 2 : r.partner ? 1 : 0, ['Individual', 'Allies · separate turns', 'Doubles · shared turns'])}
     ${select('partner', 'Red partners with', r.partner || 2, names)}
+    ${online ? themePicker(theme) : ''}
     ${controllers(g, true, online)}${computerStrength(g)}
     <details><summary>Game rules</summary>
     ${select('type', 'Game type', r.gameType - 1, ['Classic', 'Elimination'])}
@@ -127,6 +145,7 @@ export function setup(g: Config, online = false) {
     <button type="button" class="option" id="fairDie">Reset to fair die</button></details>`
 }
 export function wireSetup(form: HTMLFormElement, g: Config, fresh: boolean) {
+  drawThumbnails(form)
   const field = (name: string) => form.elements.namedItem(name) as HTMLSelectElement
   const sliders = form.querySelectorAll<HTMLInputElement>('.strength input')
   const setAll = form.querySelector<HTMLButtonElement>('#setAll')!
@@ -260,6 +279,7 @@ export function readConfig(form: HTMLFormElement, g: Config, prefs?: Preferences
       forced: data.has('forced'),
       autoComputer: data.has('computer'),
       delay: num('delay'),
+      theme: data.get('theme') as Theme,
     })
   return config
 }

@@ -9,8 +9,7 @@ import {
   side,
   standings,
   type Game,
-  type Move,
-} from './engine/types'
+  type Move, themes } from './engine/types'
 import { newGame, pass, play, roll } from './engine/game'
 import { chooseMove, legalMoves, skipsLane } from './engine/moves'
 import { traceMove, type TrailStep } from './engine/trail'
@@ -64,6 +63,7 @@ function restore() {
     for (const key of ['numbers', 'forced', 'autoComputer'] as const)
       if (typeof saved.prefs?.[key] === 'boolean') prefs[key] = saved.prefs[key]
     if (Number.isInteger(saved.prefs?.delay)) prefs.delay = speedFor(saved.prefs.delay).delay
+    if (themes.includes(saved.prefs?.theme)) prefs.theme = saved.prefs.theme
   } catch {
     el('status').textContent = 'Could not restore the previous game.'
   }
@@ -216,7 +216,7 @@ function pips(value: number) {
   return Array.from(
     { length: 9 },
     (_, i) => `<i>${dots.includes(String(i + 1)) ? '<b></b>' : ''}</i>`,
-  ).join('')
+  ).join('') + `<em class="face" style="--face:${value - 1}"></em>`
 }
 function miniDie(value: number) {
   return `<span class="mini ${value === 6 ? 'six' : ''}" aria-hidden="true">${pips(value)}</span>`
@@ -413,6 +413,9 @@ function render() {
   clearTimeout(timer)
   if (online && !online.state?.started) return
   el('turnCard').classList.remove('remind')
+  // An online room's board is the host's choice and leaves this device's preference alone.
+  const theme = online ? online.state!.theme ?? 'modern' : prefs.theme
+  document.body.classList.toggle('legacy', theme === 'legacy')
   const { slide } = speedFor(prefs.delay)
   const places = standings(game)
   el('results').hidden = !places
@@ -426,7 +429,7 @@ function render() {
   if (places) {
     // Suspend timers without changing the player's Auto-play preference.
     el('board').inert = true
-    renderBoard(el('board'), game, [], null, [], prefs.numbers, trail, slide, clickBoard)
+    renderBoard(el('board'), game, [], null, [], prefs.numbers, trail, slide, clickBoard, theme)
     actionButton.disabled = dieButton.disabled = button('hint').disabled = true
     button('continue').hidden = !!online || over(game)
     el('podium').innerHTML = podium(game, places, over(game))
@@ -456,6 +459,7 @@ function render() {
     trail,
     slide,
     clickBoard,
+    theme,
   )
   const changes = changedRules(game)
   const layout = r.doubles ? 'Doubles' : r.partner ? 'Allies' : ''
@@ -646,7 +650,7 @@ if (multiplayer && /^(#online|#room=|#watch=)/.test(location.hash)) {
     stopSpin(remoteSpin)
     remoteSpin = spinDie()
   }, render)
-  online.open(prefs.delay)
+  online.open(prefs.delay, prefs.theme)
 } else {
   if (multiplayer) window.addEventListener('hashchange', () => location.reload())
   render()

@@ -1,4 +1,4 @@
-import { defaults, names, seats, mate, takeable, type Config } from '../engine/types'
+import { defaults, names, seats, mate, takeable, type Config, type Theme } from '../engine/types'
 import { setup, wireSetup, readConfig, readOnlineSeat, dot } from '../ui/setup'
 import type { Command, Reply, Snapshot } from './protocol'
 import { reactions } from './reactions'
@@ -46,7 +46,7 @@ export class Online {
   get mine() {
     return !this.busy && this.state?.seat === this.state?.game.turn && !!this.state?.started
   }
-  open(delay: number) {
+  open(delay: number, theme: Theme) {
     for (const id of [
       'save',
       'load',
@@ -88,7 +88,7 @@ export class Online {
       const config = { ...defaults, players: [1, 0, 1, 0] }
       this.panel(
         'New online game',
-        nameField + setup(config, true),
+        nameField + setup(config, true, theme),
         'Create room',
         () => {
           this.pending = {
@@ -97,6 +97,7 @@ export class Online {
             name: rememberName(),
             seat: readOnlineSeat(form),
             delay,
+            theme: new FormData(form).get('theme') as Theme,
             reactions: true,
           }
           if (!this.availability?.begin()) return

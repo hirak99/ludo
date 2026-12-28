@@ -1,4 +1,4 @@
-import type { Config, Game, Move } from '../engine/types'
+import type { Config, Game, Move, Theme } from '../engine/types'
 import type { TrailStep } from '../engine/trail'
 
 export interface Credentials {
@@ -6,7 +6,7 @@ export interface Credentials {
   hostToken?: string
 }
 export type Command =
-  | { type: 'create'; config: Config; seat: number; name: string; delay: number; reactions?: boolean }
+  | { type: 'create'; config: Config; seat: number; name: string; delay: number; theme?: Theme; reactions?: boolean }
   | { type: 'enter'; id: string; credentials?: Credentials; reactions?: boolean }
   | { type: 'react'; id: number }
   | { type: 'join'; seat: number; name: string }
@@ -31,6 +31,7 @@ export interface Snapshot extends Presence {
   names: Record<number, string>
   seat: number | null
   delay: number
+  theme?: Theme
   spinning: boolean
   reserved?: number
 }

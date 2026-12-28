@@ -3,7 +3,7 @@ import { newGame, pass, play, roll } from '../src/engine/game'
 import { chooseMove, legalMoves } from '../src/engine/moves'
 import { validateGame } from '../src/engine/persistence'
 import { traceMove, type TrailStep } from '../src/engine/trail'
-import { colors, names, seats, side, standings, takeable, type Config, type Game } from '../src/engine/types'
+import { colors, names, seats, side, standings, takeable, themes, type Config, type Game, type Theme } from '../src/engine/types'
 import type { Command, Credentials, Snapshot } from '../src/multiplayer/protocol'
 
 const secret = () => randomBytes(24).toString('hex')
@@ -30,6 +30,7 @@ export class Room {
   watchId = secret()
   host: number
   readonly delay: number
+  readonly theme?: Theme
   private tokens = new Map<string, number>()
   private readonly hostKeys: Record<number, string> = {}
   private readonly away: Record<number, number> = {}
@@ -49,6 +50,8 @@ export class Room {
     this.host = request.seat
     requireValid([650, 1300, 2200].includes(request.delay))
     this.delay = request.delay
+    requireValid(request.theme === undefined || themes.includes(request.theme))
+    this.theme = request.theme
   }
 
   // Private server snapshot. Never send this, even to the host.
@@ -160,6 +163,7 @@ export class Room {
       ...this.presence(),
       seat,
       delay: this.delay,
+      theme: this.theme,
       spinning: this.spinning,
       reserved: seat === this.game.turn ? this.reservation?.lastRoll : undefined,
     }

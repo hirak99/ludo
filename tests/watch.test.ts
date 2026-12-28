@@ -73,3 +73,10 @@ it('lets a latecomer take over a computer after the start', () => {
   expect(room.snapshot(2).names[2]).toBe('Late')
   expect(() => room.join(2, 'Later')).toThrow('Seat unavailable')
 })
+
+it('shares the host’s board theme and refuses unknown ones', () => {
+  const create = { type: 'create' as const, seat: 0, name: '', delay: 650, config }
+  const room = new Room({ ...create, theme: 'legacy' })
+  expect(Room.restore(room.serialize()).snapshot(null).theme).toBe('legacy')
+  expect(() => new Room({ ...create, theme: 'neon' as never })).toThrow()
+})
