@@ -566,6 +566,10 @@ aside,
 .player.current {
   grid-template-columns: 16px minmax(3.2em, 1fr) minmax(0, auto) minmax(85px, 33%);
 }
+/* Stays last when the empty rolls column is hidden. */
+.slot {
+  grid-column: -2;
+}
 .dot {
   display: inline-block;
   width: 16px;
