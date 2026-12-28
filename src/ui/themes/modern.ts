@@ -93,6 +93,6 @@ export const modern: BoardTheme = {
       ${colors.map(c => yard(id, c, rects)).join('')}${track(id, game, rects)}${directions()}${finish()}`,
   peg,
   halo: false,
-  hold: { spin: true, jitter: 14, tilt: 0 },
+  hold: { spin: true, jitter: 14, tilt: 0, stepMs: 90 },
   style: { '--die-hover': 'white' },
 }

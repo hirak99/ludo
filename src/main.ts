@@ -366,26 +366,36 @@ function tossDie() {
   dieButton.classList.add('rolling')
 }
 function spinDie() {
-  const { spin, jitter, tilt } = boardThemes[currentTheme()].hold
+  const { spin, jitter, tilt, stepMs } = boardThemes[currentTheme()].hold
   let face = game.lastRoll || 6
   dieButton.classList.remove('rolling')
   dieButton.classList.add('held')
   dieButton.classList.toggle('spinning', spin)
+  // Faces keep their own pace when the die moves faster than them.
+  const faceEvery = Math.max(1, Math.round(90 / stepMs))
+  let tick = 0
+  let side = 1
+  dieButton.style.transitionDuration = `${stepMs}ms`
   return window.setInterval(() => {
-    face = 1 + ((face + Math.floor(Math.random() * 5)) % 6)
-    dieButton.classList.toggle('six', face === 6)
-    dieButton.innerHTML = pips(face)
+    if (tick++ % faceEvery === 0) {
+      face = 1 + ((face + Math.floor(Math.random() * 5)) % 6)
+      dieButton.classList.toggle('six', face === 6)
+      dieButton.innerHTML = pips(face)
+    }
     // Wander off center; `translate` and `rotate` compose with the spin's transform.
     const around = (width: number) => Math.round((Math.random() - 0.5) * width)
     dieButton.style.translate = `${around(jitter)}px ${around(jitter)}px`
-    dieButton.style.rotate = `${around(tilt)}deg`
-  }, 90)
+    // Alternate sides, so it rocks back and forth.
+    side = -side
+    dieButton.style.rotate = `${Math.round((side * tilt * (1 + Math.random())) / 4)}deg`
+  }, stepMs)
 }
 function stopSpin(timer: number | undefined) {
   clearInterval(timer)
   dieButton.classList.remove('held', 'spinning')
   dieButton.style.translate = ''
   dieButton.style.rotate = ''
+  dieButton.style.transitionDuration = ''
 }
 function endHold() {
   const ended = hold

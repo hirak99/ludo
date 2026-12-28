@@ -30,7 +30,7 @@ export const legacy: BoardTheme = {
     <image href="${pegs[color]}" x="${-r * 1.02}" y="${-r * 1.02}" width="${r * 2.04}" height="${r * 2.04}"/>`,
   halo: true,
   // As in the original: the faces change, and the die stays put.
-  hold: { spin: false, jitter: 0, tilt: 0 },
+  hold: { spin: false, jitter: 0, tilt: 0, stepMs: 90 },
   style: {
     '--die-face': 'transparent',
     '--die-shadow': 'none',
