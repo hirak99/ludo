@@ -44,7 +44,7 @@ const pending = el('pending')
 const dieButton = button('die')
 let die = 0
 let reminderTimer: number | undefined
-// The 320ms toss plus a short pause, before a manual roll reaches the hand.
+// The 320ms toss plus a short pause, before a roll reaches the hand.
 const settleMs = 650
 // Tied to one game object, so undo, load or new game drops it automatically.
 let settling: { game: Game; dice: number[] } | null = null
@@ -283,7 +283,16 @@ button('hint').onclick = () => {
   die = hint.die
   render()
 }
-function step(auto = false) {
+function land(before: Game, next: Game) {
+  const roll = { game: next, dice: before.dice }
+  settling = roll
+  setTimeout(() => {
+    if (settling !== roll) return
+    settling = null
+    render()
+  }, settleMs)
+}
+function step() {
   if (standings(game) || (online && !online.mine)) return
   if (online && (game.canRoll || !moves().length)) {
     const { revision, reserved } = online.state!
@@ -301,14 +310,7 @@ function step(auto = false) {
     if (game.firstMove && !game.dice.length && !game.reroll)
       trail = trail.filter((step) => side(game, step.pegs[0].color) !== game.turn)
     const next = roll(game)
-    if (!auto) {
-      settling = { game: next, dice: game.dice }
-      setTimeout(() => {
-        if (settling?.game !== next) return
-        settling = null
-        render()
-      }, settleMs)
-    }
+    land(game, next)
     commit(next)
     tossDie()
     return
@@ -470,7 +472,7 @@ function render() {
   const targets = visible.filter((m) => m.from === selected)
   const autoMove = ai ? prefs.autoComputer : options.length === 1 && prefs.forced
   const automated = !waiting && !landing && !paused && (game.canRoll ? game.autoRoll[turn] : options.length === 0 || autoMove)
-  if (automated && !dialog.open) timer = window.setTimeout(() => step(true), prefs.delay)
+  if (automated && !dialog.open) timer = window.setTimeout(step, prefs.delay)
   el('board').inert = landing || ai || automated
   renderBoard(
     el('board'),
@@ -660,7 +662,18 @@ document.addEventListener('keydown', (e) => {
 restore()
 if (multiplayer && /^(#online|#room=|#watch=)/.test(location.hash)) {
   let remoteSpin: number | undefined
+  let revision: number | undefined
+  // A roll leaves the turn where it is, but changes what is in hand or how it got there.
+  const thrown = (g: Game) => JSON.stringify([g.dice, g.sixes, g.reroll, g.canRoll])
   online = new Online(state => {
+    const before = game
+    const rolled =
+      revision !== undefined && state.revision === revision + 1 &&
+      before.canRoll && state.game.turn === before.turn && thrown(state.game) !== thrown(before)
+    // Presence updates resend the same position; a roll landing on it carries on.
+    if (state.revision === revision && settling?.game === before) settling.game = state.game
+    else if (rolled) land(before, state.game)
+    revision = state.revision
     endHold()
     stopSpin(remoteSpin)
     dieButton.classList.remove('rolling')
@@ -668,6 +681,7 @@ if (multiplayer && /^(#online|#room=|#watch=)/.test(location.hash)) {
     prefs.delay = state.delay
     paused = false
     replace(state.game)
+    if (rolled) tossDie()
   }, () => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     stopSpin(remoteSpin)
