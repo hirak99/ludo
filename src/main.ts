@@ -225,6 +225,9 @@ function pickMove(move: Move) {
     playMove(move)
     return dialog.close()
   }
+  // However the question is closed, the peg is no longer selected.
+  selected = null
+  hint = undefined
   modal(
     'Go around again?',
     '<p>This roll can take you into your home lane. This move skips it for another lap.</p>',
