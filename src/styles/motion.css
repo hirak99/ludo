@@ -42,3 +42,18 @@
     }
   }
 }
+/* Overlays made by ui/flight. */
+.mini.loose,
+.spark {
+  position: fixed;
+  margin: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.spark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffc52e;
+  box-shadow: 0 0 6px 2px #ff7a1a;
+}

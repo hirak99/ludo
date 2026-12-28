@@ -19,7 +19,8 @@ export function renderHand(box: HTMLElement, hand: Hand, choose: (value: number)
   for (const value of new Set(hand.dice)) {
     const b = document.createElement('button')
     const count = hand.dice.filter((d) => d === value).length
-    b.innerHTML = miniDie(value) + (count > 1 ? `×${count}` : '')
+    b.dataset.value = String(value)
+    b.innerHTML = miniDie(value) + (count > 1 ? `<span class="count">×${count}</span>` : '')
     const label = `Roll ${value}${count > 1 ? ` × ${count}` : ''}`
     b.setAttribute('aria-label', label)
     b.title = value === hand.die ? `${label} · Clear filter` : label

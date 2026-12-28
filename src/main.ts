@@ -9,6 +9,7 @@ import { changedRules, customRules, dot, instructions, preferences, readConfig, 
 import { icon } from './ui/icons'
 import { playerName, podium } from './ui/standings'
 import { miniDie, showFace, startSpin, stopSpin, toss } from './ui/die'
+import { burstSixes, flyToHand } from './ui/flight'
 import { renderHand } from './ui/hand'
 import { holdToRoll } from './ui/hold'
 import { renderPlayers } from './ui/players'
@@ -39,8 +40,9 @@ const pending = el('pending')
 const dieButton = button('die')
 let die = 0
 let reminderTimer: number | undefined
-// The 320ms toss plus a short pause, before a roll reaches the hand.
-const settleMs = 650
+// The 320ms toss plus a short pause, before a roll reaches the hand. Shorter at the fastest speed, to land
+// before the next step arrives.
+const settleMs = () => Math.min(650, prefs.delay * 0.7)
 // Tied to one game object, so undo, load or new game drops it automatically.
 let settling: { game: Game; dice: number[] } | null = null
 // Each side's latest moves, shown until its next turn. Not saved with the game.
@@ -274,8 +276,12 @@ function land(before: Game, next: Game) {
   setTimeout(() => {
     if (settling !== roll) return
     settling = null
+    if (game !== roll.game) return render()
+    const discarded = game.reroll === 'discard' ? burstSixes(pending) : undefined
     render()
-  }, settleMs)
+    if (discarded) discarded()
+    else flyToHand(dieButton, pending, game.lastRoll)
+  }, settleMs())
 }
 function step() {
   if (standings(game) || (online && !online.mine)) return
