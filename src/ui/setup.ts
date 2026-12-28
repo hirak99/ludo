@@ -41,9 +41,10 @@ export interface Preferences {
 export const preferences: Preferences =
   { numbers: false, forced: false, autoComputer: true, delay: 1300, theme: 'modern' }
 
+const themeLabels: Record<Theme, string> = { modern: 'Modern', legacy: 'Legacy · 1999' }
 function themePicker(theme: Theme) {
   const choices = themes.map((t) =>
-    `<label><input type="radio" name="theme" value="${t}" ${t === theme ? 'checked' : ''}><span class="thumb" data-theme="${t}"></span><span>${t[0].toUpperCase()}${t.slice(1)}</span></label>`)
+    `<label><input type="radio" name="theme" value="${t}" ${t === theme ? 'checked' : ''}><span class="thumb" data-theme="${t}"></span><span>${themeLabels[t]}</span></label>`)
   return `<div class="control themes" role="radiogroup" aria-label="Board"><span>Board</span>${choices.join('')}</div>`
 }
 // Small live boards, so the choices can never fall out of step with the real ones.
