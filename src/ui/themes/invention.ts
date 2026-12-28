@@ -166,8 +166,8 @@ export const invention: BoardTheme = {
   board,
   peg,
   halo: false,
-  // A mechanical rattle: the die shakes without turning.
-  hold: { spin: false, jitter: 14 },
+  // A mechanical rattle: the die shakes and rocks without turning over.
+  hold: { spin: false, jitter: 14, tilt: 30 },
   style: {
     '--die-face': 'linear-gradient(145deg, #fdfdfc, #c9ced3 45%, #eef0f2 60%, #a6adb5)',
     '--pip': 'linear-gradient(135deg, #3d464f, #77818b 55%, #525c66)',

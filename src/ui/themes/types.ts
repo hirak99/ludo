@@ -24,8 +24,9 @@ export interface BoardTheme {
   peg(color: number, radius: number, id: string): string
   // Outline trails and highlights in white, to stay visible on solid colours.
   halo: boolean
-  // How the die moves while held: whether it turns, and how far it wanders.
+  // How the die moves while held: whether it turns, how far it wanders (px)
+  // and how widely it rocks (degrees).
   // A die that does either also tumbles when it lands.
-  hold: { spin: boolean; jitter: number }
+  hold: { spin: boolean; jitter: number; tilt: number }
   style: Partial<Record<StyleName, string>>
 }

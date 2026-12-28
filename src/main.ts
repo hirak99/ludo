@@ -367,7 +367,7 @@ function tossDie() {
   dieButton.classList.add('rolling')
 }
 function spinDie() {
-  const { spin, jitter } = boardThemes[currentTheme()].hold
+  const { spin, jitter, tilt } = boardThemes[currentTheme()].hold
   let face = game.lastRoll || 6
   dieButton.classList.remove('rolling')
   dieButton.classList.add('held')
@@ -376,15 +376,17 @@ function spinDie() {
     face = 1 + ((face + Math.floor(Math.random() * 5)) % 6)
     dieButton.classList.toggle('six', face === 6)
     dieButton.innerHTML = pips(face)
-    // Wander off center; `translate` composes with the spin's transform.
-    const offset = () => Math.round((Math.random() - 0.5) * jitter)
-    dieButton.style.translate = `${offset()}px ${offset()}px`
+    // Wander off center; `translate` and `rotate` compose with the spin's transform.
+    const around = (width: number) => Math.round((Math.random() - 0.5) * width)
+    dieButton.style.translate = `${around(jitter)}px ${around(jitter)}px`
+    dieButton.style.rotate = `${around(tilt)}deg`
   }, 90)
 }
 function stopSpin(timer: number | undefined) {
   clearInterval(timer)
   dieButton.classList.remove('held', 'spinning')
   dieButton.style.translate = ''
+  dieButton.style.rotate = ''
 }
 function endHold() {
   const ended = hold

@@ -881,7 +881,9 @@ p {
     to { opacity: 0; transform: scale(1.24); }
   }
   #die.held {
-    transition: translate 90ms linear;
+    transition:
+      translate 90ms linear,
+      rotate 90ms linear;
   }
   #die.spinning {
     animation: spin 0.45s linear infinite;

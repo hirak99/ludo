@@ -155,7 +155,7 @@ export const fantasy: BoardTheme = {
   board,
   peg,
   halo: false,
-  hold: { spin: true, jitter: 14 },
+  hold: { spin: true, jitter: 14, tilt: 0 },
   style: {
     '--die-face': 'linear-gradient(150deg, #fff, #ecdcff 55%, #ffd3ea)',
     '--pip': '#6b3fb0',
