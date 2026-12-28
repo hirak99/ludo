@@ -438,10 +438,6 @@ aside,
   box-shadow: none;
   font-weight: 550;
 }
-#pending #action {
-  margin-left: auto;
-  width: 100px;
-}
 #tools {
   justify-content: space-between;
   margin: 8px -6px 0;
@@ -452,13 +448,20 @@ aside,
 }
 #pending {
   display: flex;
-  gap: 7px;
+  gap: 4px;
+  min-width: 0;
   overflow-x: auto;
+  scrollbar-width: none;
   white-space: nowrap;
-  height: 46px;
   align-items: center;
-  font-size: 13px;
+  /* Room for the rings, which the scroll container would otherwise clip. */
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 650;
   color: var(--muted);
+}
+#pending:empty {
+  display: none;
 }
 #pending button {
   flex: none;
@@ -472,38 +475,19 @@ aside,
 #pending [aria-pressed='true']:disabled {
   opacity: 0.9;
 }
-#pending button:enabled:hover {
-  border-color: var(--active);
-}
-#die,
-#pending {
+#die {
   --emphasis: 200ms ease-out;
 }
-#pending {
-  width: max-content;
-  max-width: 100%;
-  transform-origin: left center;
-  /* Room for the glow, which the scroll container would otherwise clip. */
-  padding-inline: 6px;
-  margin-inline: -6px;
-}
-.moving #pending button:not(.unusable) {
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--active) 35%, transparent),
-    0 0 5px 1px color-mix(in srgb, var(--active) 35%, transparent);
+.moving #pending button:not(.unusable) .mini {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--active) 55%, transparent);
 }
 /* `scale` composes with the transforms used for pressing and rolling. */
 .moving #die {
   scale: 0.8;
   opacity: 0.35;
 }
-.moving #pending {
-  max-width: calc(100% / 1.4);
-  scale: 1.4;
-}
 @media (prefers-reduced-motion: no-preference) {
-  #die,
-  #pending {
+  #die {
     transition:
       scale var(--emphasis),
       opacity var(--emphasis);
@@ -512,15 +496,28 @@ aside,
 .option {
   flex-wrap: wrap;
 }
+/* The whole row height is the tap target; only the die itself is drawn. */
 #pending button {
-  border: 1px solid var(--line);
+  border: 0;
   min-height: 34px;
-  min-width: 34px;
-  padding: 4px;
+  min-width: 28px;
+  padding: 0 2px;
+  gap: 2px;
+  background: transparent;
+  box-shadow: none;
+  font-size: inherit;
 }
-#pending [aria-pressed='true'] {
-  border-color: var(--active);
-  background: color-mix(in srgb, var(--active) 28%, transparent);
+#pending .mini {
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  gap: 1px;
+}
+#pending button:enabled:hover .mini {
+  box-shadow: 0 0 0 1px var(--active);
+}
+#pending [aria-pressed='true'] .mini {
+  box-shadow: 0 0 0 2.5px var(--active);
 }
 #scores {
   border-block: 1px solid var(--line);
@@ -532,7 +529,7 @@ aside,
 }
 .player {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) minmax(85px, 33%) 38px;
+  grid-template-columns: 16px minmax(0, 1fr) minmax(85px, 33%);
   gap: 8px;
   height: 62px;
   padding: 0 10px;
@@ -540,15 +537,15 @@ aside,
   font-size: 15px;
   line-height: 1.2;
 }
-.player b {
-  display: block;
-}
+.player b,
 .player small {
   display: block;
-  margin-top: 3px;
-}
-.player strong {
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player small {
+  margin-top: 3px;
 }
 .player.current {
   background: color-mix(in srgb, var(--color) 15%, transparent);
@@ -557,10 +554,8 @@ aside,
 .player small {
   color: var(--muted);
 }
-.player strong {
-  margin-left: auto;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+.player.current {
+  grid-template-columns: 16px minmax(3.2em, 1fr) minmax(0, auto) minmax(85px, 33%);
 }
 .dot {
   display: inline-block;
@@ -745,7 +740,7 @@ button.primary[data-connection='failed']::before,
   width: 100%;
   max-width: none;
 }
-[id^='label'], #turn, .player small {
+[id^='label'], #turn {
   overflow-wrap: anywhere;
 }
 .offline::before {
@@ -756,11 +751,6 @@ button.primary[data-connection='failed']::before,
   border-radius: 50%;
   background: #c77b10;
   margin-right: 4px;
-}
-.player b[title] {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 #manageSeats {
   margin-top: 8px;
@@ -924,7 +914,6 @@ p {
   #help,
   #mode,
   #scores .topline,
-  #pending > span,
   .shortcuts {
     display: none;
   }
@@ -966,9 +955,6 @@ p {
     gap: 10px;
     padding-left: 4px;
   }
-  #turnCard:has(#pending button, .next-roll) .row {
-    margin-right: min(31vw, 130px);
-  }
   #turn {
     font-size: 18px;
   }
@@ -976,25 +962,6 @@ p {
     font-size: 12px;
     line-height: 1.2;
     margin-top: 3px;
-  }
-  #pending {
-    grid-area: 1/1/2/-1;
-    justify-self: end;
-    max-width: min(31vw, 130px);
-    gap: 4px;
-  }
-  #pending {
-    transform-origin: right center;
-  }
-  .moving #pending {
-    max-width: min(31vw, 130px);
-    scale: 1.25;
-  }
-  #pending #action {
-    width: 90px;
-  }
-  #pending button {
-    min-width: 32px;
   }
   #die {
     width: 52px;
@@ -1040,7 +1007,7 @@ p {
   .player {
     grid-area: var(--yard);
     height: 100%;
-    grid-template-columns: 14px minmax(0, 1fr) auto;
+    grid-template-columns: 14px minmax(0, 1fr);
     grid-template-rows: 34px 36px;
     gap: 0 7px;
     padding: 4px 8px;
@@ -1052,9 +1019,8 @@ p {
     font-size: 11px;
     margin: 0;
   }
-  .player strong {
-    font-size: 12px;
-    grid-area: 1/3;
+  .player.current {
+    grid-template-columns: 14px minmax(3.2em, 1fr) minmax(0, auto);
   }
   .player .dot {
     width: 13px;
@@ -1150,27 +1116,18 @@ p {
   }
   .player {
     height: 42px;
-    grid-template-columns: 14px minmax(0, 1fr) 92px 34px;
+    grid-template-columns: 14px minmax(0, 1fr) 92px;
     grid-template-rows: 1fr;
     padding: 2px 6px;
   }
-  .slot {
-    grid-column: 3;
+  .player.current {
+    grid-template-columns: 14px minmax(3.2em, 1fr) minmax(0, auto) 92px;
   }
-  .player strong {
-    grid-column: 4;
+  .slot {
+    grid-column: -2;
   }
   .row {
     height: 60px;
-  }
-  #turnCard:has(#pending button, .next-roll) .row {
-    margin-right: 94px;
-  }
-  .moving #pending {
-    max-width: 124px;
-  }
-  #pending {
-    max-width: 94px;
   }
   #die {
     width: 44px;

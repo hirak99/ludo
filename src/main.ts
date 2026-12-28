@@ -39,6 +39,8 @@ let selected: number | null = null
 let hint: Move | undefined
 let preview: Move | undefined
 const actionButton = button('action')
+// Moved into the current player's box on each render, so keep a reference while detached.
+const pending = el('pending')
 const dieButton = button('die')
 let die = 0
 let reminderTimer: number | undefined
@@ -532,7 +534,7 @@ function render() {
   const face = game.lastRoll ? `Last roll: ${game.lastRoll}` : 'Die'
   dieButton.title = dieButton.disabled ? face : `${action} · ${face}`
   dieButton.setAttribute('aria-label', dieButton.title)
-  el('pending').innerHTML = `<span>${hand.length || bonus ? 'In hand' : 'In hand　—'}</span>`
+  pending.innerHTML = ''
   for (const value of new Set(hand)) {
     const b = document.createElement('button')
     const count = hand.filter((d) => d === value).length
@@ -555,25 +557,17 @@ function render() {
       die = die === value ? 0 : value
       hint = undefined
       render()
-      if (keyboard) el('pending').querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)?.focus()
+      if (keyboard) pending.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)?.focus()
     }
-    el('pending').append(b)
+    pending.append(b)
   }
-  if (bonus) {
-    const pending = el('pending')
-    pending.insertAdjacentHTML('beforeend', '<i class="next-roll" aria-hidden="true">?</i>')
-    pending.scrollLeft = pending.scrollWidth
-  }
+  if (bonus) pending.insertAdjacentHTML('beforeend', '<i class="next-roll" aria-hidden="true">?</i>')
   actionButton.disabled = waiting || landing || automated || (!ai && !hint && options.length > 1 && targets.length !== 1)
   button('hint').disabled = landing || ai || automated || !options.length
   el('players').classList.toggle('doubles', r.doubles)
   el('players').innerHTML = seats(game)
     .map((c) => {
       const rank = game.winners.indexOf(c)
-      const count = game.pegs
-        .filter((_, i) => side(game, i) === c)
-        .flat()
-        .filter((p) => p === 76).length
       const label = game.players[c] === 1 ? 'Human' : 'Computer'
       const placed = rank >= 0 && r.gameType === 1
       const result = placed ? award(rank) : rank >= 0 ? 'Finished' : ''
@@ -586,7 +580,7 @@ function render() {
         : names[c]
       return `<div class="player ${r.doubles ? 'pair' : ''} ${state}" style="--color:${palette[c]}; --color2:${palette[other]}; --yard:${names[c]}">
         ${r.doubles ? pairDot(c, other) : dot(c)}<div><b>${name}</b><small>${label}</small></div>
-        <div class="slot">${result}</div><strong aria-label="Pegs home: ${count}">${count} / ${r.totalPegs * (r.doubles ? 2 : 1)}</strong></div>`
+        <div class="slot">${result}</div></div>`
     })
     .join('')
   if (online?.state) {
@@ -607,7 +601,10 @@ function render() {
       label.textContent = offline ? 'Offline' : state.seat === c ? 'You' : 'Human'
     })
   }
-  el('players').querySelector('.current .slot')!.append(actionButton)
+  const slot = el('players').querySelector('.current .slot')!
+  slot.before(pending)
+  slot.append(actionButton)
+  if (bonus) pending.scrollLeft = pending.scrollWidth
 }
 document.addEventListener('keydown', (e) => {
   if (dialog.open) return
