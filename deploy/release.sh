@@ -12,7 +12,7 @@ npm run build:server
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 # Only these regular files cross the deployment boundary. No checkout recursion.
-files=(build/server.cjs deploy/ludo.service deploy/status.sh deploy/stats.sh deploy/geoip.sh node_modules/ws/LICENSE Copying.txt)
+files=(build/server.cjs deploy/ludo.service deploy/status.sh deploy/stats.sh deploy/geoip.sh deploy/admin.sh node_modules/ws/LICENSE Copying.txt)
 [[ -f node_modules/mmdb-lib/LICENSE ]]
 install -m 644 node_modules/mmdb-lib/LICENSE "$stage/LICENSE.mmdb-lib"
 for file in "${files[@]}"; do
@@ -20,7 +20,7 @@ for file in "${files[@]}"; do
   install -m 644 "$file" "$stage/"
 done
 cd "$stage"
-sha256sum server.cjs ludo.service status.sh stats.sh geoip.sh LICENSE.mmdb-lib LICENSE Copying.txt > SHA256SUMS
+sha256sum server.cjs ludo.service status.sh stats.sh geoip.sh admin.sh LICENSE.mmdb-lib LICENSE Copying.txt > SHA256SUMS
 sha256sum -c SHA256SUMS
 release=$(sha256sum SHA256SUMS | cut -d' ' -f1)
 echo "Release $release"
@@ -28,7 +28,7 @@ if [[ $# == 0 ]]; then exit 0; fi
 
 # The target account needs non-interactive sudo. Never forward the local agent.
 ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ForwardAgent=no -o ClearAllForwardings=yes -o ControlPath=none)
-tar -cf - server.cjs ludo.service status.sh stats.sh geoip.sh LICENSE.mmdb-lib LICENSE Copying.txt SHA256SUMS | ssh "${ssh_opts[@]}" "$2" "sudo -n bash -ec '
+tar -cf - server.cjs ludo.service status.sh stats.sh geoip.sh admin.sh LICENSE.mmdb-lib LICENSE Copying.txt SHA256SUMS | ssh "${ssh_opts[@]}" "$2" "sudo -n bash -ec '
   test -x /opt/ludo/runtime/node
   test -s /etc/ludo/server.env
   cd /opt/ludo/releases

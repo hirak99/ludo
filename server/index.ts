@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { isAbsolute } from 'node:path'
 import { attachRooms } from './socket'
+import { readStats } from './admin'
 
 process.umask(0o077)
 const { LUDO_DB, LUDO_ORIGINS, LUDO_PROXY = '0', LUDO_PORT = '8787' } = process.env
@@ -17,6 +18,19 @@ for (const origin of origins) {
 const server = createServer({ headersTimeout: 10000, requestTimeout: 15000 }, (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   if (req.method === 'GET' && req.url === '/health') return res.end('ok\n')
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  if (req.method === 'GET' && url.pathname === '/admin') {
+    const days = Math.trunc(Number(url.searchParams.get('days')))
+    try {
+      const page = readStats(LUDO_DB, days >= 1 && days <= 366 ? days : 30)
+      res.setHeader('Content-Type', 'text/html; charset=utf-8')
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+      return res.end(page)
+    } catch (err) {
+      console.error('Failed to read statistics', err)
+      return res.writeHead(500).end()
+    }
+  }
   res.writeHead(404).end()
 })
 const shutdown = attachRooms(server, LUDO_DB, { origins, behindProxy: LUDO_PROXY === '1' })
