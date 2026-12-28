@@ -138,7 +138,7 @@ dialog.onclose = () => render()
 button('close').onclick = () => dialog.close()
 button('new').onclick = () => {
   const link = multiplayer
-    ? `<button type="button" id="online"><span class="globe" aria-hidden="true">🌐</span><span><b>Play online with friends</b><small data-status>Share a link, no account needed</small></span><span class="chevron" aria-hidden="true">›</span></button>`
+    ? `<button type="button" id="online"><span><b>Play with friends online?</b><small data-status>Share a link, no account needed</small></span><span class="go"></span></button><div class="or">or play on this device</div>`
     : ''
   modal('New game', link + setup(game), 'Start game', () => start(newGame(readConfig(form, game))))
   if (multiplayer) {

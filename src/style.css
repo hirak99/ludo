@@ -698,8 +698,36 @@ button.primary[data-connection='failed']::before,
 #online:hover:not(:disabled) {
   background: #16836426;
 }
-#online > span:nth-child(2) {
+#online > span:first-child {
   flex: 1;
+}
+.go {
+  padding: 10px 18px;
+  border-radius: 9px;
+  background: #14684f;
+  color: white;
+  font-weight: 700;
+  box-shadow: 0 2px 0 #192f4340;
+}
+.go::after {
+  content: 'Host';
+}
+#online[data-connection='failed'] .go::after {
+  content: 'Retry';
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
 }
 #online b,
 #online small {
@@ -709,13 +737,6 @@ button.primary[data-connection='failed']::before,
   margin-top: 2px;
   font-size: 12.5px;
   font-weight: 400;
-  color: var(--muted);
-}
-.globe {
-  font-size: 26px;
-}
-.chevron {
-  font-size: 22px;
   color: var(--muted);
 }
 #error:not(:empty),
