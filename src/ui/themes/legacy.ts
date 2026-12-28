@@ -29,7 +29,8 @@ export const legacy: BoardTheme = {
   peg: (color, r) => `<circle r="${r * 1.12}" fill="#fff"/>
     <image href="${pegs[color]}" x="${-r * 1.02}" y="${-r * 1.02}" width="${r * 2.04}" height="${r * 2.04}"/>`,
   halo: true,
-  hold: { spin: true, jitter: 14 },
+  // As in the original: the faces change, and the die stays put.
+  hold: { spin: false, jitter: 0 },
   style: {
     '--die-face': 'transparent',
     '--die-shadow': 'none',
