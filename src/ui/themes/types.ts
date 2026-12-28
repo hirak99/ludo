@@ -26,7 +26,7 @@ export interface BoardTheme {
   halo: boolean
   // How the die moves while held: whether it turns, how far it wanders (px)
   // and how widely it rocks (degrees).
-  // A die that does either also tumbles when it lands.
+  // Only a die that turns also tumbles when it lands.
   hold: { spin: boolean; jitter: number; tilt: number }
   style: Partial<Record<StyleName, string>>
 }

@@ -358,11 +358,10 @@ function startHold() {
 function currentTheme(): Theme {
   return online ? online.state?.theme ?? 'modern' : prefs.theme
 }
-// Dice that stay still while held also land without a tumble.
+// The landing tumble belongs to dice that turn.
 function tossDie() {
   dieButton.classList.remove('rolling')
-  const { spin, jitter } = boardThemes[currentTheme()].hold
-  if (!spin && !jitter) return
+  if (!boardThemes[currentTheme()].hold.spin) return
   void dieButton.offsetWidth
   dieButton.classList.add('rolling')
 }
