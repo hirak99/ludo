@@ -73,7 +73,7 @@ For HTTPS sites, set `VITE_ROOMS_URL` to the full `wss://` endpoint **at fronten
 
 The server keeps one anonymous row per online room (times, seat counts, spectators, play style, game type and how it ended) and counts distinct visitors using address hashes under a key that is discarded monthly. No names or addresses are stored for statistics; local games are not counted. `sudo bash /opt/ludo/current/stats.sh` prints the summary.
 
-`deploy/status.sh` lists live connections and rooms on an installed server: `sudo bash /opt/ludo/current/status.sh`.
+`deploy/stats.sh` lists live connections, open rooms and usage history on an installed server: `sudo bash /opt/ludo/current/stats.sh [days]`.
 
 ## Play
 

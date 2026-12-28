@@ -20,12 +20,28 @@ function table(title: string, headings: string[], rows: Row[]) {
   return `<section><h2>${title}</h2>${body}</section>`
 }
 
-export function statsPage(db: DatabaseSync, days: number, now = new Date()) {
+function openRooms(db: DatabaseSync, now: number) {
+  const ago = (t: number) => `${Math.floor((now - t) / 60000)}m`
+  return db
+    .prepare('SELECT snapshot FROM rooms')
+    .all()
+    .map((r) => JSON.parse(String(r.snapshot)))
+    .sort((a, b) => b.activity - a.activity)
+    .map((r) => ({
+      state: r.started ? 'playing' : 'lobby',
+      age: ago(r.created),
+      idle: ago(r.activity),
+      players: Object.entries(r.labels)
+        .map(([seat, name]) => (seat in r.away ? `${name} (away)` : name))
+        .join(', '),
+    }))
+}
+
+export function statsPage(db: DatabaseSync, days: number, connections: number, now = new Date()) {
   const since = new Date(now.getTime() - (days - 1) * 86400000).toISOString().slice(0, 10)
   const all = (sql: string) => db.prepare(sql).all(since) as Row[]
   const day = "date(created / 1000, 'unixepoch')"
-  const open = db.prepare('SELECT snapshot FROM rooms').all()
-  const playing = open.filter((r) => JSON.parse(String(r.snapshot)).started).length
+  const open = openRooms(db, now.getTime())
   const ranges = [7, 30, 90, 365]
     .map((n) => (n === days ? `<b>${n} days</b>` : `<a href="?days=${n}">${n} days</a>`))
     .join(' ')
@@ -40,7 +56,8 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:5px 14px
 th{color:#56636f;font-size:13px}td{border-top:1px solid #192f4318}p{margin:6px 0;color:#56636f}
 </style>
 <h1>Ludo statistics</h1>
-<p>Right now: ${open.length} rooms, ${playing} playing. Days are in UTC.</p>
+<p>Connections: ${connections}. Days are in UTC.</p>
+${table('Open rooms', ['State', 'Age', 'Idle', 'Players'], open)}
 <p>${ranges}</p>
 ${table(
   'Online rooms',
@@ -72,10 +89,10 @@ ${table(
 </html>`
 }
 
-export function readStats(path: string, days: number) {
+export function readStats(path: string, days: number, connections: number) {
   const db = new DatabaseSync(path, { readOnly: true })
   try {
-    return statsPage(db, days)
+    return statsPage(db, days, connections)
   } finally {
     db.close()
   }

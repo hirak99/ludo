@@ -172,10 +172,11 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
     storage.close()
   })
   // HTTP server.close() alone does not close upgraded WebSocket connections.
-  return () => {
+  const shutdown = () => {
     for (const peer of sockets.clients) peer.close(1001, 'Restarting')
     server.close()
   }
+  return Object.assign(shutdown, { connections: () => sockets.clients.size })
   function connect(peer: WebSocket, ip: string) {
     let channel: Channel | undefined
     let seat: number | null = null

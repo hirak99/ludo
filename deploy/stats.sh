@@ -1,5 +1,5 @@
 #!/bin/bash
-# Read-only. On the server:  sudo bash /opt/ludo/current/stats.sh [days]
+# Live rooms, then usage history. Read-only. On the server:  sudo bash /opt/ludo/current/stats.sh [days]
 # From a checkout:  ssh arnab@SERVER sudo bash -s < deploy/stats.sh
 if [[ -n ${BASH_SOURCE[0]:-} && ${BASH_SOURCE[0]} != "$0" ]]; then
   echo "Don't source this. Run: sudo bash ${BASH_SOURCE[0]}" >&2
@@ -7,8 +7,10 @@ if [[ -n ${BASH_SOURCE[0]:-} && ${BASH_SOURCE[0]} != "$0" ]]; then
 fi
 set -euo pipefail
 if ((EUID)); then exec sudo bash "$0" "$@"; fi
+echo "Service:     $(systemctl is-active ludo || true)"
+echo "Connections: $(ss -Htn state established '( sport = :8787 )' | wc -l)"
 python3 -I - "${1:-14}" "${LUDO_DB:-/var/lib/ludo/rooms.sqlite}" <<'PY'
-import sqlite3, sys
+import json, sqlite3, sys, time
 days, path = int(sys.argv[1]), sys.argv[2]
 db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
 since = f"date('now', '-{days - 1} days')"
@@ -20,6 +22,19 @@ def table(title, query):
     print(f"\n{title}")
     for row in rows:
         print("  ".join(v.ljust(w) for v, w in zip(row, widths)))
+
+rooms = [json.loads(row[0]) for row in db.execute("SELECT snapshot FROM rooms")]
+now = time.time() * 1000
+ago = lambda t: f"{int((now - t) / 60000)}m"
+print(f"Rooms:       {len(rooms)}")
+if rooms:
+    print(f"\n{'state':8} {'age':>6} {'idle':>6}  players (* = away)")
+for r in sorted(rooms, key=lambda r: r["activity"], reverse=True):
+    players = ", ".join(
+        ascii(name)[1:-1] + ("*" if seat in r["away"] else "") for seat, name in r["labels"].items()
+    )
+    state = "playing" if r["started"] else "lobby"
+    print(f"{state:8} {ago(r['created']):>6} {ago(r['activity']):>6}  {players}")
 
 table(f"Online rooms by day created (UTC, last {days} days)", f"""
     SELECT date(created / 1000, 'unixepoch') AS day, COUNT(*) AS rooms, COUNT(started) AS started,

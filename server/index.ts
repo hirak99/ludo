@@ -22,7 +22,7 @@ const server = createServer({ headersTimeout: 10000, requestTimeout: 15000 }, (r
   if (req.method === 'GET' && url.pathname === '/admin') {
     const days = Math.trunc(Number(url.searchParams.get('days')))
     try {
-      const page = readStats(LUDO_DB, days >= 1 && days <= 366 ? days : 30)
+      const page = readStats(LUDO_DB, days >= 1 && days <= 366 ? days : 30, shutdown.connections())
       res.setHeader('Content-Type', 'text/html; charset=utf-8')
       res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
       return res.end(page)
