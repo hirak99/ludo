@@ -387,6 +387,9 @@ aside,
   }
   .row:has(#die:enabled):hover #die {
     border-color: var(--active);
+  }
+  /* Other themes' dice keep their own shading. */
+  body.modern .row:has(#die:enabled):hover #die {
     background: white;
   }
 }
