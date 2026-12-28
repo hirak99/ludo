@@ -882,6 +882,10 @@ p {
     transition: translate 90ms linear;
   }
   @keyframes spin {
+    /* Explicit, so the pressed offset cannot cancel the turn. */
+    from {
+      transform: rotate(0);
+    }
     to {
       transform: rotate(1turn);
     }
