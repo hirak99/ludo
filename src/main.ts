@@ -1,26 +1,21 @@
-import {
-  defaults,
-  inks,
-  mate,
-  names,
-  over,
-  palette,
-  seats,
-  side,
-  standings,
-  type Game,
-  type Move, type Theme, themes } from './engine/types'
+import { defaults, inks, names, over, side, standings, themes, type Game, type Move, type Theme } from './engine/types'
 import { applyStyle, boardThemes } from './ui/themes'
 import { newGame, pass, play, roll } from './engine/game'
 import { chooseMove, legalMoves, skipsLane } from './engine/moves'
 import { traceMove, type TrailStep } from './engine/trail'
 import { parseSave, validateGame } from './engine/persistence'
 import { renderBoard } from './ui/board'
-import { changedRules, customRules, dot, instructions, pairDot, preferences, readConfig, settings, setup, speedFor, wireSetup } from './ui/setup'
+import { changedRules, customRules, dot, instructions, preferences, readConfig, settings, setup, speedFor, wireSetup } from './ui/setup'
 import { icon } from './ui/icons'
-import { award, playerName, podium } from './ui/standings'
+import { playerName, podium } from './ui/standings'
+import { miniDie, showFace, startSpin, stopSpin, toss } from './ui/die'
+import { renderHand } from './ui/hand'
+import { holdToRoll } from './ui/hold'
+import { renderPlayers } from './ui/players'
+import { isBonus, prompt } from './ui/prompt'
 import './ui/standings.css'
 import { navigate, Online } from './multiplayer/client'
+import { rolled } from './multiplayer/rolled'
 import { monitor } from './multiplayer/health'
 
 const multiplayer = !!(import.meta.env.VITE_ROOMS_URL || import.meta.env.VITE_MULTIPLAYER)
@@ -212,16 +207,6 @@ function moves() {
 function filteredMoves(options: Move[]) {
   return die ? options.filter((m) => m.die === die) : options
 }
-function pips(value: number) {
-  const dots = ['', '5', '19', '159', '1379', '13579', '134679'][value]
-  return Array.from(
-    { length: 9 },
-    (_, i) => `<i>${dots.includes(String(i + 1)) ? '<b></b>' : ''}</i>`,
-  ).join('') + `<em class="face" style="--face:${value - 1}"></em>`
-}
-function miniDie(value: number) {
-  return `<span class="mini ${value === 6 ? 'six' : ''}" aria-hidden="true">${pips(value)}</span>`
-}
 // A move picked by hand. Another lap is easy to tap by mistake, so confirm it.
 function pickMove(move: Move) {
   if (!skipsLane(move, moves())) {
@@ -299,8 +284,7 @@ function step() {
     online.send({ type: game.canRoll ? 'roll' : 'pass', revision })
     render()
     if (reserved) {
-      dieButton.innerHTML = pips(reserved)
-      dieButton.classList.toggle('six', reserved === 6)
+      showFace(dieButton, reserved)
       tossDie()
     }
     return
@@ -336,104 +320,25 @@ actionButton.onclick = () => step()
 document.querySelector<HTMLElement>('.row')!.onclick = () => {
   if (!dieButton.disabled) actionButton.click()
 }
-// Holding a manual roll spins the die; the number is still drawn on release.
-const holdMs = 100
-interface Hold {
-  game: Game
-  delay?: number
-  spin?: number
-}
-let hold: Hold | null = null
-const canHold = () =>
-  game.canRoll && !computer() && !over(game) && !dialog.open && !dieButton.disabled
-function startHold() {
-  if (hold || !canHold()) return
-  const current: Hold = { game }
-  hold = current
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  current.delay = window.setTimeout(() => {
-    if (online?.mine) online.send({ type: 'press', revision: online.state!.revision })
-    current.spin = spinDie()
-  }, holdMs)
-}
 // An online room's board is the host's choice and leaves this device's preference alone.
 function currentTheme(): Theme {
   return online ? online.state?.theme ?? 'modern' : prefs.theme
 }
-// The landing tumble belongs to dice that turn.
-function tossDie() {
-  dieButton.classList.remove('rolling')
-  if (!boardThemes[currentTheme()].hold.spin) return
-  void dieButton.offsetWidth
-  dieButton.classList.add('rolling')
-}
-function spinDie() {
-  const { spin, jitter, tilt, stepMs } = boardThemes[currentTheme()].hold
-  let face = game.lastRoll || 6
-  dieButton.classList.remove('rolling')
-  dieButton.classList.add('held')
-  dieButton.classList.toggle('spinning', spin)
-  // Faces keep their own pace when the die moves faster than them.
-  const faceEvery = Math.max(1, Math.round(90 / stepMs))
-  let tick = 0
-  let side = 1
-  dieButton.style.transitionDuration = `${stepMs}ms`
-  return window.setInterval(() => {
-    if (tick++ % faceEvery === 0) {
-      face = 1 + ((face + Math.floor(Math.random() * 5)) % 6)
-      dieButton.classList.toggle('six', face === 6)
-      dieButton.innerHTML = pips(face)
-    }
-    // Wander off center; `translate` and `rotate` compose with the spin's transform.
-    const around = (width: number) => Math.round((Math.random() - 0.5) * width)
-    dieButton.style.translate = `${around(jitter)}px ${around(jitter)}px`
-    // Alternate sides, so it rocks back and forth.
-    side = -side
-    dieButton.style.rotate = `${Math.round((side * tilt * (1 + Math.random())) / 4)}deg`
-  }, stepMs)
-}
-function stopSpin(timer: number | undefined) {
-  clearInterval(timer)
-  dieButton.classList.remove('held', 'spinning')
-  dieButton.style.translate = ''
-  dieButton.style.rotate = ''
-  dieButton.style.transitionDuration = ''
-}
-function endHold() {
-  const ended = hold
-  hold = null
-  clearTimeout(ended?.delay)
-  if (ended) stopSpin(ended.spin)
-  return ended
-}
-function cancelHold() {
-  if (endHold()?.spin) render()
-}
-for (const target of [document.querySelector<HTMLElement>('.row')!, actionButton]) {
-  target.addEventListener('pointerdown', (e) => {
-    if (e.button === 0) startHold()
-  })
-  // A long press must not open the browser's menu.
-  target.addEventListener('contextmenu', (e) => {
-    if (hold) e.preventDefault()
-  })
-}
-// A short press is left to the click handlers. Once spinning, releasing anywhere rolls,
-// and the click that may follow finds the buttons disabled while the die settles.
-window.addEventListener('pointerup', () => {
-  const ended = endHold()
-  if (!ended?.spin) return
-  if (ended.game === game && !dialog.open) step()
-  else render()
-})
-window.addEventListener('pointercancel', cancelHold)
-window.addEventListener('blur', cancelHold)
-document.addEventListener('keyup', (e) => {
-  if (e.key !== ' ' || !hold) return
-  e.preventDefault()
-  const ended = endHold()!
-  if (ended.game === game && !dialog.open) step()
-  else render()
+const tossDie = () => toss(dieButton, boardThemes[currentTheme()].hold)
+const spinDie = () => startSpin(dieButton, boardThemes[currentTheme()].hold, game.lastRoll || 6)
+const row = document.querySelector<HTMLElement>('.row')!
+const canHold = () =>
+  game.canRoll && !computer() && !over(game) && !dialog.open && !dieButton.disabled
+const hold = holdToRoll([row, actionButton], {
+  canHold,
+  position: () => game,
+  spin: () => {
+    if (online?.mine) online.send({ type: 'press', revision: online.state!.revision })
+    return spinDie()
+  },
+  stop: (timer) => stopSpin(dieButton, timer),
+  roll: () => step(),
+  redraw: () => render(),
 })
 function render() {
   clearTimeout(timer)
@@ -503,133 +408,44 @@ function render() {
   el('turn').textContent = yours
     ? 'Your turn'
     : (online?.state?.names[turn] || playerName(game, turn)) + '’s turn'
-  const bonus = !landing && game.canRoll && (game.dice.length > 0 || !game.firstMove || !!game.reroll)
+  const bonus = isBonus({ game, landing })
   el('turnCard').classList.toggle('bonus', bonus)
-  function nextAction(): [string, string] {
-    if (waiting) {
-      if (online?.state?.offline.includes(turn))
-        return [`Waiting for ${online.state.names[turn]} to reconnect…`, 'Offline']
-      const reason = game.canRoll ? 'Waiting for roll…' : 'Waiting for move…'
-      return [online?.busy ? 'Waiting for server…' : reason, 'Waiting']
-    }
-    if (landing) return ['Rolling…', 'Rolling…']
-    if (bonus) {
-      const reason = game.reroll === 'discard' ? 'Three sixes discarded.' : 'Bonus roll!'
-      const instruction = automated
-        ? 'Rolling again…'
-        : game.reroll === 'discard'
-          ? 'Roll again.'
-          : 'Roll again before moving.'
-      return [`${reason} ${instruction}`, automated ? 'Rolling…' : 'Roll again']
-    }
-    if (game.canRoll) {
-      if (automated) return ['Rolling automatically…', 'Rolling…']
-      return [ai ? 'Computer to roll' : 'Roll to begin your turn', 'Roll dice']
-    }
-    if (!options.length) {
-      const retry = game.firstMove && r.extraThrows & 8
-      return [
-        retry ? 'No legal moves. Bonus roll next.' : 'No legal moves.',
-        automated ? 'Passing…' : 'Pass',
-      ]
-    }
-    if (preview)
-      return [
-        `Moving ${preview.colors.length === 2 ? 'a pair' : 'a peg'} with ${preview.die}.`,
-        automated ? 'Moving…' : 'Move',
-      ]
-    if (ai) return automated ? ['Choosing a move…', 'Thinking…'] : ['Computer to move', 'Choose move']
-    if (automated) return ['Only one legal move.', 'Moving…']
-    if (hint) {
-      const who = hint.colors.map((c) => names[c]).join(' + ')
-      return [`Try ${who} to ${hint.to === 76 ? 'home' : 'the marked square'}.`, 'Play hint']
-    }
-    if (selected !== null)
-      return ['Choose a marked destination.', targets.length === 1 ? 'Move' : 'Select target']
-    if (options.length === 1) return ['One move available.', 'Move']
-    if (die) return [`Roll ${die} · Select a peg.`, 'Select peg']
-    const multiple = new Set(options.map((m) => m.die)).size > 1
-    return [multiple ? 'Select a peg or a die.' : 'Select a highlighted peg.', 'Select peg']
-  }
   // Emphasis follows the phase, for computer turns and auto-play too.
   el('turnCard').classList.toggle('moving', !game.canRoll && options.length > 0)
-  const [message, action] = nextAction()
+  const [message, action] = prompt({
+    game,
+    waiting,
+    online: online?.state && { busy: online.busy, offline: online.state.offline, names: online.state.names },
+    landing,
+    automated,
+    ai,
+    options,
+    targets,
+    preview,
+    hint,
+    selected,
+    die,
+  })
   el('prompt').textContent = message
   actionButton.textContent = action
-  dieButton.classList.toggle('six', !game.lastRoll || game.lastRoll === 6)
-  dieButton.innerHTML = pips(game.lastRoll || 6)
+  showFace(dieButton, game.lastRoll || 6)
   // Never use a tap on the die to accept a hint or choose between legal moves.
   dieButton.disabled = waiting || landing || automated || options.length > 1
   const face = game.lastRoll ? `Last roll: ${game.lastRoll}` : 'Die'
   dieButton.title = dieButton.disabled ? face : `${action} · ${face}`
   dieButton.setAttribute('aria-label', dieButton.title)
-  pending.innerHTML = ''
-  for (const value of new Set(hand)) {
-    const b = document.createElement('button')
-    const count = hand.filter((d) => d === value).length
-    b.innerHTML = miniDie(value) + (count > 1 ? `×${count}` : '')
-    const label = `Roll ${value}${count > 1 ? ` × ${count}` : ''}`
-    b.setAttribute('aria-label', label)
-    b.title = value === die ? `${label} · Clear filter` : label
-    b.disabled =
-      ai ||
-      automated ||
-      !options.some((m) => m.die === value && (selected === null || m.from === selected))
-    // Grey only rolls that cannot be used, not ones that are merely waiting.
-    b.classList.toggle(
-      'unusable',
-      !landing && !game.canRoll && !options.some((m) => m.die === value && (selected === null || m.from === selected)),
-    )
-    b.setAttribute('aria-pressed', String(value === die))
-    b.onclick = () => {
-      const keyboard = b.matches(':focus-visible')
+  renderHand(
+    pending,
+    { dice: hand, die, selected, options, disabled: ai || automated, moving: !landing && !game.canRoll, bonus },
+    (value) => {
       die = die === value ? 0 : value
       hint = undefined
       render()
-      if (keyboard) pending.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)?.focus()
-    }
-    pending.append(b)
-  }
-  if (bonus) pending.insertAdjacentHTML('beforeend', '<i class="next-roll" aria-hidden="true">?</i>')
+    },
+  )
   actionButton.disabled = waiting || landing || automated || (!ai && !hint && options.length > 1 && targets.length !== 1)
   button('hint').disabled = landing || ai || automated || !options.length
-  el('players').classList.toggle('doubles', r.doubles)
-  el('players').innerHTML = seats(game)
-    .map((c) => {
-      const rank = game.winners.indexOf(c)
-      const label = game.players[c] === 1 ? 'Human' : 'Computer'
-      const placed = rank >= 0 && r.gameType === 1
-      const result = placed ? award(rank) : rank >= 0 ? 'Finished' : ''
-      const state = c === turn ? 'current' : placed ? `place-${rank + 1}` : ''
-      const other = mate(game, c)
-      const name = r.doubles
-        ? [c, other]
-            .map((i) => `<span style="color:${inks[i]}">${names[i]}</span>`)
-            .join(`<span style="color:${inks[c]}"> + </span>`)
-        : names[c]
-      return `<div class="player ${r.doubles ? 'pair' : ''} ${state}" style="--color:${palette[c]}; --color2:${palette[other]}; --yard:${names[c]}">
-        ${r.doubles ? pairDot(c, other) : dot(c)}<div><b>${name}</b><small>${label}</small></div>
-        <div class="slot">${result}</div></div>`
-    })
-    .join('')
-  if (online?.state) {
-    const state = online.state
-    const order = seats(game)
-    el('players').querySelectorAll('.player').forEach((row, i) => {
-      const c = order[i]
-      const name = state.names[c]
-      if (!name) return
-      const heading = row.querySelector('b')!
-      const colors = heading.textContent
-      heading.textContent = name
-      heading.title = name === colors ? name : `${name} · ${colors}`
-      heading.style.color = inks[c]
-      const label = row.querySelector('small')!
-      const offline = state.offline.includes(c)
-      label.classList.toggle('offline', offline)
-      label.textContent = offline ? 'Offline' : state.seat === c ? 'You' : 'Human'
-    })
-  }
+  renderPlayers(el('players'), game, online?.state)
   const slot = el('players').querySelector('.current .slot')!
   slot.before(pending)
   slot.append(actionButton)
@@ -643,7 +459,7 @@ document.addEventListener('keydown', (e) => {
   // Space rolls on release, so it can be held like the die.
   if (key === ' ' && (onBoard || e.target === dieButton || e.target === actionButton) && canHold()) {
     e.preventDefault()
-    if (!e.repeat) startHold()
+    if (!e.repeat) hold.start()
     return
   }
   if (e.repeat) return
@@ -663,28 +479,24 @@ restore()
 if (multiplayer && /^(#online|#room=|#watch=)/.test(location.hash)) {
   let remoteSpin: number | undefined
   let revision: number | undefined
-  // A roll leaves the turn where it is, but changes what is in hand or how it got there.
-  const thrown = (g: Game) => JSON.stringify([g.dice, g.sixes, g.reroll, g.canRoll])
   online = new Online(state => {
     const before = game
-    const rolled =
-      revision !== undefined && state.revision === revision + 1 &&
-      before.canRoll && state.game.turn === before.turn && thrown(state.game) !== thrown(before)
+    const landed = revision !== undefined && state.revision === revision + 1 && rolled(before, state.game)
     // Presence updates resend the same position; a roll landing on it carries on.
     if (state.revision === revision && settling?.game === before) settling.game = state.game
-    else if (rolled) land(before, state.game)
+    else if (landed) land(before, state.game)
     revision = state.revision
-    endHold()
-    stopSpin(remoteSpin)
+    hold.end()
+    stopSpin(dieButton, remoteSpin)
     dieButton.classList.remove('rolling')
     trail = state.trail
     prefs.delay = state.delay
     paused = false
     replace(state.game)
-    if (rolled) tossDie()
+    if (landed) tossDie()
   }, () => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    stopSpin(remoteSpin)
+    stopSpin(dieButton, remoteSpin)
     remoteSpin = spinDie()
   }, render)
   online.open(prefs.delay, prefs.theme)
