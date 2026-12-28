@@ -416,6 +416,7 @@ function render() {
   // An online room's board is the host's choice and leaves this device's preference alone.
   const theme = online ? online.state!.theme ?? 'modern' : prefs.theme
   document.body.classList.toggle('legacy', theme === 'legacy')
+  document.body.classList.toggle('fantasy', theme === 'fantasy')
   const { slide } = speedFor(prefs.delay)
   const places = standings(game)
   el('results').hidden = !places

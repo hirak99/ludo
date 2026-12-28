@@ -22,7 +22,7 @@ The phone bills are no longer the problem. So the network support finally arrive
 
 The new version uses TypeScript and SVG. I used AI assistance for the port, including translating the original computer player’s [move-scoring code](https://github.com/hirak99/ludogame/blob/master/Ludo/Moves.cpp). Local games run entirely in your browser; online games are run by a small server.
 
-The board has two looks, chosen under **Settings** or when hosting: **Modern**, and **Legacy · 1999** with the artwork of the original game.
+The board has three looks, chosen under **Settings** or when hosting: **Modern**, **Legacy · 1999** with the artwork of the original game, and **Unicorns & Dragons**.
 
 ## Play online with friends
 

@@ -1168,11 +1168,13 @@ p {
   position: relative;
 }
 .themes {
-  justify-content: flex-start;
-  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
 }
 .themes > span {
-  margin-right: auto;
+  width: 100%;
 }
 .themes label {
   display: grid;
@@ -1201,6 +1203,14 @@ p {
 }
 .face {
   display: none;
+}
+body.fantasy #die,
+body.fantasy .mini {
+  background: linear-gradient(150deg, #fff, #ecdcff 55%, #ffd3ea);
+}
+body.fantasy #die i,
+body.fantasy .mini i {
+  background: #6b3fb0;
 }
 body.legacy #die,
 body.legacy .mini {

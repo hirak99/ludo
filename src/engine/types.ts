@@ -1,5 +1,5 @@
 export const colors = [0, 1, 2, 3]
-export const themes = ['modern', 'legacy'] as const
+export const themes = ['modern', 'legacy', 'fantasy'] as const
 export type Theme = (typeof themes)[number]
 export const names = ['Red', 'Green', 'Yellow', 'Blue']
 export const palette = ['#d44842', '#148460', '#e6a51c', '#3475c9']
