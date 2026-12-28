@@ -26,6 +26,8 @@ function initialGame(config: Config) {
 
 export class Room {
   id = secret()
+  // A second address that only allows watching; it never reveals `id`.
+  watchId = secret()
   host: number
   readonly delay: number
   private tokens = new Map<string, number>()
@@ -57,6 +59,7 @@ export class Room {
   static restore(json: string): Room {
     const data = JSON.parse(json)
     const room: Room = Object.assign(Object.create(Room.prototype), data, { tokens: new Map(data.tokens) })
+    room.watchId ??= secret() // Rooms saved before watch links.
     for (const c of seats(room.game)) if (room.labels[c]) room.disconnect(c)
     return room
   }
@@ -136,10 +139,11 @@ export class Room {
     return seat
   }
 
-  snapshot(seat: number | null): Snapshot {
+  snapshot(seat: number | null, watching = false): Snapshot {
     return {
       type: 'state',
-      id: this.id,
+      id: watching ? this.watchId : this.id,
+      watchId: this.watchId,
       revision: this.revision,
       started: this.started,
       game: this.game,

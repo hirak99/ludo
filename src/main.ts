@@ -631,7 +631,7 @@ document.addEventListener('keydown', (e) => {
   }
 })
 restore()
-if (multiplayer && /^(#online|#room=)/.test(location.hash)) {
+if (multiplayer && /^(#online|#room=|#watch=)/.test(location.hash)) {
   let remoteSpin: number | undefined
   online = new Online(state => {
     endHold()

@@ -1146,6 +1146,27 @@ p {
 #react {
   position: relative;
 }
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.invite span {
+  flex: 1;
+}
+.invite small {
+  display: block;
+  color: var(--muted);
+}
+.invite .option {
+  width: auto;
+  margin: 0;
+}
+.invite input {
+  width: 100%;
+}
 #react.nudge::after {
   content: '';
   position: absolute;

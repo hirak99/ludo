@@ -23,6 +23,7 @@ export interface Presence {
 export interface Snapshot extends Presence {
   type: 'state'
   id: string
+  watchId: string
   revision: number
   started: boolean
   game: Game

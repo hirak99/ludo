@@ -3,6 +3,7 @@ import { setup, wireSetup, readConfig, readOnlineSeat, dot } from '../ui/setup'
 import type { Command, Reply, Snapshot } from './protocol'
 import { reactions } from './reactions'
 import { connectionMessage, monitor, roomsUrl } from './health'
+import { icon } from '../ui/icons'
 
 const byId = (id: string) => document.getElementById(id)!
 const form = byId('form') as HTMLFormElement
@@ -17,6 +18,10 @@ function rememberName() {
 function seatName(g: Config, c: number) {
   return g.rules.doubles ? `${names[c]} + ${names[mate(g, c)]}` : names[c]
 }
+function inviteRow(kind: 'play' | 'watch', label: string, note: string) {
+  const share = typeof navigator.share === 'function' ? '<button type="button" class="option">Share…</button>' : ''
+  return `<div class="invite" data-kind="${kind}"><span>${label}<small>${note}</small></span><button type="button" class="option">Copy</button>${share}<input readonly hidden aria-label="${label}"></div>`
+}
 export function navigate(hash: string) {
   history.replaceState(null, '', location.pathname + location.search + hash)
   location.reload()
@@ -24,7 +29,8 @@ export function navigate(hash: string) {
 export class Online {
   state?: Snapshot
   busy = true
-  private id = location.hash.slice(6)
+  private watching = location.hash.startsWith('#watch=')
+  private id = location.hash.replace(/^#(room|watch)=/, '')
   private socket?: WebSocket
   private pending?: Command
   private availability?: ReturnType<typeof monitor>
@@ -60,6 +66,13 @@ export class Online {
     manage.textContent = 'Replace offline player…'
     manage.onclick = () => this.managePlayers()
     byId('help').before(manage)
+    const share = document.createElement('button')
+    share.id = 'shareGame'
+    share.type = 'button'
+    share.innerHTML = `${icon('share')}Share`
+    share.hidden = true
+    share.onclick = () => this.shareGame()
+    byId('react').before(share)
     byId('new').onclick = () => navigate('')
     window.addEventListener('hashchange', () => location.reload())
     if (location.hash === '#online') {
@@ -145,6 +158,7 @@ export class Online {
     dialog.showModal()
   }
   private updatePresence(s: Snapshot) {
+    byId('shareGame').hidden = !s.started
     byId('manageSeats').hidden = s.seat !== s.host || !s.replaceable.length
     byId('status').textContent =
       this.error ||
@@ -165,7 +179,7 @@ export class Online {
           open = true
           if (host)
             content = `<select name="vacant${c}" aria-label="${names[c]}"><option value="">Waiting…</option><option value="2">Computer</option>${s.game.rules.partner ? '' : '<option value="0">Off</option>'}</select>`
-          else if (s.seat === null) content = `<button type="button" id="join${c}">Join</button>`
+          else if (s.seat === null && !this.watching) content = `<button type="button" id="join${c}">Join</button>`
           else content = 'Waiting…'
         }
         return `<div class="control"><span>${dot(c)}${seatName(s.game, c)}</span>${content}</div>`
@@ -173,9 +187,11 @@ export class Online {
       .join('')
     this.panel(
       'Waiting room',
-      (s.seat === null ? nameField : '') +
+      (s.seat === null && !this.watching ? nameField : '') +
         rows +
-        `<button class="option" type="button" id="copyInvite">Copy invite link</button><input readonly id="invite" hidden>${typeof navigator.share === 'function' ? '<button type="button" class="option" id="shareInvite">Share…</button>' : ''}<p>${host ? 'Wait for friends or choose how to fill each open seat.' : s.seat === null ? (open ? 'Choose a seat or stay to watch.' : 'Stay to watch the game.') : 'Waiting for the host to start.'}</p>`,
+        (this.watching ? '' : inviteRow('play', 'Invite to play', 'Can take a seat')) +
+        inviteRow('watch', 'Invite to watch', 'Watch only') +
+        `<p>${host ? 'Wait for friends or choose how to fill each open seat.' : s.seat === null ? (open && !this.watching ? 'Choose a seat or stay to watch.' : 'Stay to watch the game.') : 'Waiting for the host to start.'}</p>`,
       host ? 'Start game' : undefined,
       () => {
         if (!host) return
@@ -209,26 +225,46 @@ export class Online {
       if (byId('join' + c))
         byId('join' + c).onclick = () => this.send({ type: 'join', seat: c, name: rememberName() })
     }
-    if (byId('shareInvite'))
-      byId('shareInvite').onclick = async () => {
+    this.wireInvites(s)
+  }
+  private wireInvites(s: Snapshot) {
+    for (const row of form.querySelectorAll<HTMLElement>('.invite')) {
+      const watch = row.dataset.kind === 'watch'
+      const hash = watch ? `#watch=${s.watchId}` : `#room=${s.id}`
+      const url = new URL(hash, location.href).href
+      const input = row.querySelector('input')!
+      const [copy, share] = row.querySelectorAll('button')
+      copy.onclick = async () => {
         try {
-          await navigator.share({ title: 'Join my Ludo game', url: location.href })
-        } catch (error) {
-          if (!(error instanceof DOMException && error.name === 'AbortError'))
-            byId('error').textContent = 'Sharing unavailable. Copy the invite link instead.'
+          await navigator.clipboard.writeText(url)
+          copy.textContent = 'Copied!'
+        } catch {
+          input.value = url
+          input.hidden = false
+          input.select()
         }
       }
-    byId('copyInvite').onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(location.href)
-        byId('copyInvite').textContent = 'Copied!'
-      } catch {
-        const input = byId('invite') as HTMLInputElement
-        input.value = location.href
-        input.hidden = false
-        input.select()
-      }
+      if (share)
+        share.onclick = async () => {
+          try {
+            await navigator.share({ title: watch ? 'Watch this Ludo game' : 'Join my Ludo game', url })
+          } catch (error) {
+            if (!(error instanceof DOMException && error.name === 'AbortError'))
+              byId('error').textContent = 'Sharing unavailable. Copy the link instead.'
+          }
+        }
     }
+  }
+  private shareGame() {
+    const s = this.state!
+    const dialog = document.querySelector('dialog')!
+    byId('title').textContent = 'Share this game'
+    byId('content').innerHTML = inviteRow('watch', 'Watch link', 'Friends can follow along')
+    byId('buttons').innerHTML = '<button type="button">Close</button>'
+    byId('buttons').querySelector('button')!.onclick = () => dialog.close()
+    byId('error').textContent = ''
+    this.wireInvites(s)
+    dialog.showModal()
   }
   send(cmd: Command) {
     if (this.socket?.readyState !== WebSocket.OPEN) return

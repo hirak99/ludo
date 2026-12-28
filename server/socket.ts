@@ -15,6 +15,8 @@ class Channel {
   peers = new Map<WebSocket, number | null>()
   // Pages opened before reactions existed would mistake one for a game snapshot.
   reactive = new WeakSet<WebSocket>()
+  // Entered through the watch link: never offered a seat or the room's own address.
+  watchers = new WeakSet<WebSocket>()
   private allowances: Record<number, () => boolean> = {}
   timer?: NodeJS.Timeout
   closed = false
@@ -85,7 +87,7 @@ class Channel {
     this.countSpectators()
     this.presence = JSON.stringify(this.room.presence())
     for (const [peer, seat] of this.peers) {
-      if (!spinner) send(peer, this.room.snapshot(seat))
+      if (!spinner) send(peer, this.room.snapshot(seat, this.watchers.has(peer)))
       else if (peer !== spinner) send(peer, { type: 'spin' })
     }
     this.schedule()
@@ -219,11 +221,12 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
             if (!channel.save()) return
             send(peer, { type: 'credentials', id: room.id, credentials })
           } else if (cmd.type === 'enter') {
-            const existing = rooms.get(cmd.id)
+            const invited = rooms.get(cmd.id)
+            const existing = invited ?? [...rooms.values()].find((c) => c.room.watchId === cmd.id)
             if (!existing || existing.closed || existing.room.expired())
               return peer.close(4001, 'Room not found or expired')
             try {
-              seat = existing.room.seat(cmd.credentials)
+              seat = existing.room.seat(invited ? cmd.credentials : undefined)
             } catch {
               return peer.close(4002, 'Seat no longer available')
             }
@@ -231,6 +234,7 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
               return peer.close(4003, 'Spectator limit reached')
             channel = existing
             channel.peers.set(peer, seat)
+            if (!invited) channel.watchers.add(peer)
             if (cmd.reactions) channel.reactive.add(peer)
             if (seat !== null) {
               channel.room.succeed()
@@ -241,10 +245,11 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
           clearTimeout(deadline)
           storage.count((m) => m.visitor(ip))
           channel.countSpectators()
-          send(peer, channel.room.snapshot(seat))
+          send(peer, channel.room.snapshot(seat, channel.watchers.has(peer)))
           channel.checkPresence()
           return
         }
+        if (channel.watchers.has(peer)) return
         const room = channel.room
         if (cmd.type === 'react') {
           if (seat !== null && room.started && Number.isInteger(cmd.id) && presets[cmd.id])
@@ -267,7 +272,7 @@ export function attachRooms(server: Server, path = ':memory:', policy?: AccessPo
           type: 'error',
           message: e instanceof Error && e.constructor === Error ? e.message : 'Invalid request',
         })
-        if (channel) send(peer, channel.room.snapshot(seat))
+        if (channel) send(peer, channel.room.snapshot(seat, channel.watchers.has(peer)))
       }
     })
   }
