@@ -13,6 +13,7 @@ export interface BoardContext {
 // CSS variables read by style.css for the dice and the page behind the board.
 export type StyleName =
   | '--die-face' | '--die-hover' | '--die-shadow' | '--face-display' | '--face-image'
+  | '--die-edge' | '--die-filter' | '--die-glow' | '--mini-padding' | '--mini-shadow'
   | '--pip' | '--pip-six' | '--pip-radius' | '--pip-shadow' | '--pip-shadow-mini' | '--pip-visibility'
   | '--page'
 

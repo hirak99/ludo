@@ -1,6 +1,7 @@
 // The Age of Invention board: a riveted machine for each corner, on drafting paper.
 import { colors, names, star, type Game } from '../../engine/types'
 import drafting from './drafting.svg'
+import plate from './invention-die.svg'
 import type { BoardContext, BoardTheme, Rect } from './types'
 
 
@@ -169,7 +170,14 @@ export const invention: BoardTheme = {
   // A mechanical rattle: the die shakes and rocks without turning over.
   hold: { spin: false, jitter: 14, tilt: 30, stepMs: 50 },
   style: {
-    '--die-face': 'linear-gradient(145deg, #fdfdfc, #c9ced3 45%, #eef0f2 60%, #a6adb5)',
+    // The plate has its own outline, so the box's edge and shadow give way to ones following it.
+    '--die-face': `url("${plate}") center / 100% 100% no-repeat border-box`,
+    '--die-edge': 'transparent',
+    '--die-shadow': 'none',
+    '--die-filter': 'drop-shadow(1px 2px 2px #0005)',
+    '--die-glow': '4px',
+    '--mini-padding': '4px',
+    '--mini-shadow': 'none',
     '--pip': 'linear-gradient(135deg, #3d464f, #77818b 55%, #525c66)',
     '--pip-six': 'linear-gradient(135deg, #6e3218, #d08054 50%, #8f4524)',
     // Square holes, shaded on the top left and lit on the bottom right.
