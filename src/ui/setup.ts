@@ -19,9 +19,9 @@ const dieLabel = (value: number) => sixChance(value) + (value === 20 ? ' · Fair
 const pegCount = (n: number) => `${n} ${n === 1 ? 'peg' : 'pegs'}`
 // The pause before each automatic action, and how much longer pegs take to slide.
 const speeds = [
-  { label: 'Normal', delay: 650, slide: 1 },
-  { label: 'Slow', delay: 1300, slide: 2 },
-  { label: 'Slower', delay: 2200, slide: 3 },
+  { label: 'Fast', delay: 650, slide: 1 },
+  { label: 'Normal', delay: 1300, slide: 2 },
+  { label: 'Slow', delay: 2200, slide: 3 },
 ]
 /** Match any saved pause, including older custom ones, to the nearest speed. */
 export function speedFor(delay: number) {
@@ -35,7 +35,7 @@ export interface Preferences {
   autoComputer: boolean
   delay: number
 }
-export const preferences: Preferences = { numbers: false, forced: false, autoComputer: true, delay: 650 }
+export const preferences: Preferences = { numbers: false, forced: false, autoComputer: true, delay: 1300 }
 
 export function settings(g: Config, prefs: Preferences) {
   return `${speedPicker(prefs.delay)}
