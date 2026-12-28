@@ -245,6 +245,7 @@ const styles = `<style>
   .ludo-board .ludo-highlight, .ludo-board .ludo-focus, .ludo-board .ludo-roll { pointer-events: none; }
   .ludo-board .ludo-highlight { stroke-width: 1.8; }
   .ludo-board.halo .ludo-highlight { filter: drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .8px #fff); }
+  .ludo-board.halo .ludo-highlight.ludo-source { fill: none; }
   .ludo-board .ludo-source { fill: currentColor; fill-opacity: .12; stroke: currentColor; }
   .ludo-board .ludo-target { fill: currentColor; fill-opacity: .17; stroke: currentColor; stroke-dasharray: 3 2; }
   .ludo-board .ludo-selected { fill: none; stroke: currentColor; stroke-width: 2.6; }
