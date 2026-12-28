@@ -25,9 +25,12 @@ export const legacy: BoardTheme = {
   label: 'Legacy · 1999',
   board: ({ game, rects }) =>
     `<image href="${boardArt}" x="-.5" y="-.5" width="409" height="409"/>${fadedStars(game, rects)}`,
-  // The light rim keeps a peg visible on the old board's solid squares of its own color.
-  peg: (color, r) => `<circle r="${r * 1.12}" fill="#fff"/>
-    <image href="${pegs[color]}" x="${-r * 1.02}" y="${-r * 1.02}" width="${r * 2.04}" height="${r * 2.04}"/>`,
+  // The 23-pixel artwork has a clear row and column at the top left, so its centre is at 12/23.
+  peg: (color, r) => {
+    const size = r * 2.2
+    const offset = (-size * 12) / 23
+    return `<image href="${pegs[color]}" x="${offset}" y="${offset}" width="${size}" height="${size}"/>`
+  },
   halo: true,
   // As in the original: the faces change, and the die stays put.
   hold: { spin: false, jitter: 0, tilt: 0, stepMs: 90 },
