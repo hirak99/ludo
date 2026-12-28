@@ -1,0 +1,40 @@
+/* The board picker, and dice drawn from a sprite. */
+.themes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.themes > span {
+  grid-column: 1 / -1;
+}
+.themes label {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.themes input {
+  position: absolute;
+  opacity: 0;
+}
+.thumb {
+  width: 84px;
+  height: 84px;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 9px;
+}
+.themes input:checked + .thumb {
+  border-color: var(--ink);
+}
+.themes input:focus-visible + .thumb {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.face {
+  display: var(--face-display, none);
+  position: absolute;
+  inset: 0;
+  background: var(--face-image) calc(var(--face) * 20%) 0 / 600% 100%;
+}

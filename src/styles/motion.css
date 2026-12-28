@@ -1,0 +1,44 @@
+/* Animation, for players who have not asked to reduce it. */
+@media (prefers-reduced-motion: no-preference) {
+  .bonus #die:enabled::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    border: 2px solid var(--active);
+    pointer-events: none;
+    animation: bonus-ring 1.8s ease-out infinite;
+  }
+  @keyframes bonus-ring {
+    from { opacity: .55; }
+    to { opacity: 0; transform: scale(1.24); }
+  }
+  #die.held {
+    transition:
+      translate 90ms linear,
+      rotate 90ms linear;
+  }
+  #die.spinning {
+    animation: spin 0.45s linear infinite;
+  }
+  @keyframes spin {
+    /* Explicit, so the pressed offset cannot cancel the turn. */
+    from {
+      transform: rotate(0);
+    }
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  .rolling {
+    animation: toss 0.32s ease-out;
+  }
+  @keyframes toss {
+    0% {
+      transform: rotate(-24deg) scale(0.82);
+    }
+    55% {
+      transform: rotate(12deg) translateY(-6px);
+    }
+  }
+}

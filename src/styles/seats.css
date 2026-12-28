@@ -1,0 +1,82 @@
+/* Choosing who plays each colour. */
+.seat-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 72px;
+}
+.seat {
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.seat[hidden] {
+  display: none;
+}
+/* Outranks `.control span`. */
+.seat .segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  flex: 1 1 195px;
+  max-width: 240px;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--tint);
+}
+.segments label {
+  position: relative;
+  cursor: pointer;
+}
+.segments input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.online-seats .segments {
+  max-width: 326px;
+  grid-template-columns: 1fr 1.2fr 1fr 1.6fr;
+}
+.online-seats .short-cpu {
+  display: none;
+}
+@media (max-width: 480px) {
+  .online-seats .full-cpu {
+    display: none;
+  }
+  .online-seats .short-cpu {
+    display: inline;
+  }
+  .online-seats .segments {
+    flex-basis: 166px;
+    gap: 2px;
+    grid-template-columns: 1fr 1.2fr 1fr 1fr;
+  }
+  .online-seats .seat {
+    column-gap: 6px;
+  }
+}
+.seat .segments label > span {
+  justify-content: center;
+  padding: 7px 4px;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.seat .segments input:checked + span {
+  background: var(--seat);
+  color: white;
+}
+.seat .segments input[value='0']:checked + span {
+  background: #657180;
+}
+.segments input:disabled + span {
+  opacity: 0.35;
+  cursor: default;
+}
+.segments input:focus-visible + span {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}

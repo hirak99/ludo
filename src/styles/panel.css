@@ -1,0 +1,388 @@
+/* The side panel: turn card, die, rolls in hand and players. */
+.custom-rules {
+  color: var(--custom);
+}
+#mode {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  line-height: 1.5;
+}
+#mode {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+}
+#mode small {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: normal;
+  text-transform: none;
+}
+#autoplay {
+  width: 100%;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding: 12px 0 4px;
+  border-radius: 0;
+}
+#autoplay span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 7px;
+  width: 64px;
+  background: #657180;
+  border-radius: 20px;
+  color: white;
+  font-size: 11px;
+}
+#autoplay span::before {
+  content: '';
+  background: white;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+#autoplay span::after {
+  content: 'OFF';
+}
+#autoplay[aria-checked='true'] span {
+  background: #116b51;
+  flex-direction: row-reverse;
+}
+#autoplay[aria-checked='true'] span::after {
+  content: 'ON';
+}
+#turn,
+.current b {
+  color: var(--active);
+}
+#turn {
+  font-size: clamp(21px, 2vw, 26px);
+}
+#die.six i,
+.mini.six i {
+  background: var(--pip-six, #cf3632);
+}
+.row {
+  height: 105px;
+  gap: 18px;
+}
+#prompt {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+#die {
+  width: 64px;
+  aspect-ratio: 1;
+  flex: none;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  align-items: stretch;
+  appearance: none;
+  gap: 4px;
+  position: relative;
+  background: var(--die-face, #fffefa);
+  border: 1px solid var(--die-edge, #192f4329);
+  border-radius: 15px;
+  padding: 10px;
+  box-shadow: var(--die-shadow, 0 4px 0 #d6d3c9, 0 6px 9px #192f4314);
+  filter: var(--die-filter, none);
+}
+.bonus #prompt {
+  color: var(--active);
+  font-weight: 600;
+}
+.next-roll {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1.5px dashed currentColor;
+  border-radius: 5px;
+  font: bold 17px Georgia, serif;
+  color: var(--active);
+}
+.bonus #die:enabled {
+  position: relative;
+  border-color: var(--die-edge, var(--active));
+  filter: var(--die-filter,) drop-shadow(0 0 var(--die-glow, 0px) var(--active));
+}
+.remind #die {
+  outline: 3px solid var(--active);
+  outline-offset: 2px;
+}
+.remind #prompt {
+  color: var(--active);
+  background: color-mix(in srgb, var(--active) 13%, transparent);
+  border-radius: 4px;
+}
+#die:disabled {
+  opacity: 1;
+}
+.row,
+#action {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.row:has(#die:enabled) {
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  border-radius: 12px;
+}
+@media (hover: hover) {
+  .row:has(#die:enabled):hover {
+    background: color-mix(in srgb, var(--active) 7%, transparent);
+  }
+  .row:has(#die:enabled):hover #die {
+    border-color: var(--die-edge, var(--active));
+    background: var(--die-hover, var(--die-face, #fffefa));
+    filter: var(--die-filter,) drop-shadow(0 0 var(--die-glow, 0px) var(--active));
+  }
+}
+.row:has(#die:enabled):active #die {
+  transform: translateY(2px);
+  box-shadow: var(--die-shadow, 0 2px 0 #d6d3c9);
+}
+.mini {
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  gap: 2px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border-radius: 5px;
+  position: relative;
+  background: var(--die-face, #fffefa);
+  box-shadow: var(--mini-shadow, 0 1px 2px #192f4340);
+  flex: none;
+}
+#die i,
+.mini i {
+  visibility: var(--pip-visibility, visible);
+  border-radius: var(--pip-radius, 50%);
+  background: var(--pip, var(--ink));
+  box-shadow: var(--pip-shadow, none);
+}
+.mini i {
+  box-shadow: var(--pip-shadow-mini, none);
+}
+#die i:empty,
+.mini i:empty {
+  visibility: hidden;
+}
+#die i b,
+.mini i b {
+  display: none;
+}
+#action {
+  width: 100%;
+  font-size: 13px;
+  min-height: 36px;
+  padding: 6px 1px;
+  color: white;
+  background: var(--active);
+  box-shadow: 0 2px 0 #192f4329;
+}
+#action:not(:disabled):hover {
+  filter: brightness(1.15);
+}
+#action:disabled {
+  background: color-mix(in srgb, var(--color) 10%, transparent);
+  color: var(--active);
+  opacity: 1;
+  box-shadow: none;
+  font-weight: 550;
+}
+#tools {
+  justify-content: space-between;
+  margin: 8px -6px 0;
+  gap: 0;
+}
+#tools button {
+  padding-inline: 9px;
+}
+#pending {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  align-items: center;
+  /* Room for the rings, which the scroll container would otherwise clip. */
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+#pending:empty {
+  display: none;
+}
+#pending button {
+  flex: none;
+}
+#pending button.unusable {
+  opacity: 0.45;
+}
+#pending button:disabled:not(.unusable) {
+  opacity: 1;
+}
+#pending [aria-pressed='true']:disabled {
+  opacity: 0.9;
+}
+#die {
+  --emphasis: 200ms ease-out;
+}
+.moving #pending button:not(.unusable) .mini {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--active) 55%, transparent);
+}
+/* `scale` composes with the transforms used for pressing and rolling. */
+.moving #die {
+  scale: 0.8;
+  opacity: 0.35;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #die {
+    transition:
+      scale var(--emphasis),
+      opacity var(--emphasis);
+  }
+}
+.option {
+  flex-wrap: wrap;
+}
+/* The whole row height is the tap target; only the die itself is drawn. */
+#pending button {
+  border: 0;
+  min-height: 34px;
+  min-width: 28px;
+  padding: 0 2px;
+  gap: 2px;
+  background: transparent;
+  box-shadow: none;
+  font-size: inherit;
+}
+#pending .mini {
+  width: 22px;
+  height: 22px;
+  padding: var(--mini-padding, 3px);
+  gap: 1px;
+}
+#pending button:enabled:hover .mini {
+  box-shadow: 0 0 0 1px var(--active);
+}
+#pending [aria-pressed='true'] .mini {
+  box-shadow: 0 0 0 2.5px var(--active);
+}
+#scores {
+  border-block: 1px solid var(--line);
+  margin: 8px -10px 0;
+  padding: 14px 0 8px;
+}
+#scores .topline {
+  padding: 0 10px 10px;
+}
+.player {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) minmax(85px, 33%);
+  gap: 8px;
+  height: 62px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.player b,
+.player small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player small {
+  margin-top: 3px;
+}
+.player.current {
+  background: color-mix(in srgb, var(--color) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color) 34%, transparent);
+}
+.player small {
+  color: var(--muted);
+}
+.player.current {
+  grid-template-columns: 16px minmax(3.2em, 1fr) minmax(0, auto) minmax(85px, 33%);
+}
+/* Stays last when the empty rolls column is hidden. */
+.slot {
+  grid-column: -2;
+}
+.dot {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color);
+  border: 1px solid #192f431a;
+  box-shadow: inset 0 -2px 0 #0002;
+  flex: none;
+}
+.player.current .dot {
+  outline: 2px solid var(--color);
+  outline-offset: 2px;
+}
+.dot.pair {
+  border: 0;
+  background: linear-gradient(90deg, var(--color) 15%, var(--color2) 85%);
+}
+.player.pair {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color) 8%, transparent),
+    color-mix(in srgb, var(--color2) 8%, transparent)
+  );
+}
+.player.pair.current {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color) 20%, transparent),
+    color-mix(in srgb, var(--color2) 20%, transparent)
+  );
+  box-shadow:
+    inset 4px 0 0 var(--color),
+    inset -4px 0 0 var(--color2);
+}
+.player.current .dot.pair {
+  position: relative;
+  outline: none;
+}
+/* Outlines cannot take a gradient, so the ring is a masked pseudo-element. */
+.player.current .dot.pair::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  padding: 2px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--color) 15%, var(--color2) 85%);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+#help {
+  justify-self: center;
+  color: var(--muted);
+}
+footer {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 24px 0;
+}

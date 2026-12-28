@@ -1,0 +1,165 @@
+/* Page, buttons and the main two-column layout. */
+:root {
+  font:
+    16px/1.45 system-ui,
+    sans-serif;
+  color: #192f43;
+  --ink: #192f43;
+  --muted: #576877;
+  --custom: #7b3fb0;
+  --line: #dedcd2;
+  --paper: #fffcf4;
+  --tint: #f3f0e7;
+  /* Board themes set --page, --die-* and --pip-*; see ui/themes. */
+  background: var(--page, #f4f0e6);
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: auto;
+  max-width: 1100px;
+  padding: 0 clamp(12px, 3vw, 36px);
+  min-height: 100vh;
+}
+html {
+  background-image: radial-gradient(#8b76551a 0.7px, transparent 0.9px);
+  background-size: 6px 6px;
+}
+header,
+nav,
+h1,
+button,
+footer,
+.row,
+.topline,
+.player,
+.dialogTitle,
+#buttons,
+#tools,
+.control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header,
+footer,
+.topline,
+.dialogTitle,
+.control {
+  justify-content: space-between;
+}
+header {
+  padding: 22px 0;
+  margin-bottom: 26px;
+  border-bottom: 1px solid #192f4329;
+}
+h1,
+h2 {
+  font-family: Georgia, serif;
+  margin: 0;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+h1 {
+  font-size: 38px;
+}
+h2 {
+  font-size: 28px;
+}
+button,
+select,
+input {
+  color: inherit;
+  font: inherit;
+  accent-color: var(--ink);
+}
+button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 650;
+  padding: 10px 12px;
+  border-radius: 10px;
+  gap: 7px;
+  min-height: 40px;
+  touch-action: manipulation;
+}
+button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+button:hover:not(:disabled) {
+  background: #192f4310;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.primary {
+  color: white;
+  background: var(--ink);
+  box-shadow: 0 2px 0 #0e2131;
+  padding-inline: 18px;
+}
+.primary:hover:not(:disabled) {
+  background: #304b62;
+}
+:focus-visible {
+  outline: 3px solid #3181c8;
+  outline-offset: 2px;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(305px, 31vw, 345px);
+  gap: clamp(18px, 3vw, 40px);
+  align-items: start;
+}
+#board {
+  width: 100%;
+  aspect-ratio: 1;
+  align-self: center;
+  border-radius: 3%;
+  box-shadow:
+    0 6px 0 #192f4326,
+    0 14px 28px #4834181a;
+  overflow: hidden;
+  background: var(--paper);
+}
+aside {
+  display: grid;
+  gap: 18px;
+}
+section,
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow:
+    0 3px 0 #5441250b,
+    0 6px 16px #54412506;
+  padding: 20px;
+}
+.topline {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 750;
+}
+aside,
+#turnCard {
+  min-width: 0;
+}
+#turnCard {
+  padding-bottom: 10px;
+}

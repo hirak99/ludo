@@ -1,0 +1,244 @@
+/* Dialogs and their form controls. */
+dialog {
+  width: min(520px, 95vw);
+  color: var(--ink);
+  max-height: 90dvh;
+  padding: 0;
+}
+dialog::backdrop {
+  background: #0e21316b;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.dialogTitle,
+#buttons {
+  padding: 14px 22px;
+}
+.dialogHeader,
+#buttons {
+  position: sticky;
+  background: var(--paper);
+  z-index: 1;
+}
+.dialogHeader {
+  top: 0;
+  border-bottom: 1px solid var(--line);
+}
+#close {
+  font-size: 26px;
+  padding: 0 8px;
+}
+#content {
+  padding: 16px 22px;
+}
+#buttons {
+  bottom: 0;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+.connection-note:empty {
+  display: none;
+}
+.connection-note {
+  margin: 8px 0;
+  color: #ab302a;
+  overflow-wrap: anywhere;
+}
+
+button.primary[data-connection='ready']::before,
+button.primary[data-connection='failed']::before,
+#online[data-connection='ready'] small::before,
+#online[data-connection='failed'] small::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: #168364;
+}
+.primary[data-connection='ready']::before {
+  background: #80dbaf;
+}
+button.primary[data-connection='failed']::before,
+#online[data-connection='failed'] small::before {
+  background: #e06656;
+}
+#online {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 6px 0;
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid #16836466;
+  border-radius: 12px;
+  background: #16836414;
+}
+#online:hover:not(:disabled) {
+  background: #16836426;
+}
+#online > span:first-child {
+  flex: 1;
+}
+.go {
+  padding: 10px 18px;
+  border-radius: 9px;
+  background: #14684f;
+  color: white;
+  font-weight: 700;
+  box-shadow: 0 2px 0 #192f4340;
+}
+.go::after {
+  content: 'Host';
+}
+#online[data-connection='failed'] .go::after {
+  content: 'Retry';
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+#online b,
+#online small {
+  display: block;
+}
+#online small {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+#error:not(:empty),
+.dialogHeader .connection-note:not(:empty) {
+  color: #96372f;
+  background: #fff0ec;
+  margin: 0;
+  padding: 9px 22px;
+  overflow-wrap: anywhere;
+}
+.control,
+.check {
+  margin: 9px 0;
+  font-size: 15px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#invite {
+  width: 100%;
+  max-width: none;
+}
+[id^='label'], #turn {
+  overflow-wrap: anywhere;
+}
+.offline::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c77b10;
+  margin-right: 4px;
+}
+#manageSeats {
+  margin-top: 8px;
+  background: var(--tint);
+}
+.rule-group {
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--muted);
+}
+input[type='checkbox'] {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+#nickname,
+#invite,
+select {
+  background: white;
+  padding: 7px;
+  border: 1px solid #bbbeb8;
+  border-radius: 7px;
+  max-width: 58%;
+}
+.control span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 440px) {
+  .control:has(select[name='stars']) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  select[name='stars'] {
+    max-width: 100%;
+  }
+}
+.probability,
+.strength {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-top: 10px;
+}
+.strength label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.probability {
+  font-size: 15px;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+.probability output,
+.strength output {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.probability input,
+.strength input {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  height: 34px;
+  cursor: pointer;
+}
+details {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 15px;
+}
+summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+p {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 8px 0 14px;
+}
+.option {
+  background: var(--tint);
+  margin: 6px 0;
+  width: 100%;
+}
