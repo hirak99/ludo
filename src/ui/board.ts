@@ -217,13 +217,13 @@ function trailPaths(trail: TrailStep[]): string {
 }
 
 // Shows where a moving peg is headed; gone on arrival so it never peeks out of a stack.
-function endRing(state: BoardState, color: number, index: number, position: number, animation: Animation): void {
+function endDot(state: BoardState, color: number, index: number, position: number, animation: Animation): void {
   const { x, y } = waypoint(position, color, index)
-  const ring = state.svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'circle')
-  const attributes = { cx: x, cy: y, r: 8, fill: 'none', stroke: inks[color], 'stroke-width': 2, opacity: .5 }
-  for (const [name, value] of Object.entries(attributes)) ring.setAttribute(name, String(value))
-  state.svg.querySelector('.ludo-ends')!.append(ring)
-  animation.onfinish = () => ring.remove()
+  const dot = state.svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'circle')
+  const attributes = { cx: x, cy: y, r: 4, fill: inks[color], opacity: .5 }
+  for (const [name, value] of Object.entries(attributes)) dot.setAttribute(name, String(value))
+  state.svg.querySelector('.ludo-ends')!.append(dot)
+  animation.onfinish = () => dot.remove()
 }
 
 function captureMarks(trail: TrailStep[], groups: Peg[][]): string {
@@ -402,7 +402,7 @@ function animatePieces(state: BoardState, previous: BoardState, positions: Map<s
     const { position } = state.pegs.get(key)!
     const trailed = trail.some(step => step.path.at(-1) === position &&
       step.pegs[0].color === color && step.pegs[0].index === index)
-    if (trailed) endRing(state, color, index, position, animation)
+    if (trailed) endDot(state, color, index, position, animation)
   }
 }
 
