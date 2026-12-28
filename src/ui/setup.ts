@@ -81,7 +81,7 @@ function speedPicker(delay: number) {
 const you = 3
 function seatPicker(c: number, value: number, fresh: boolean, online: boolean) {
   const options: [string, number][] = online
-    ? [['Open', 1], ['You', you], ['<span class="full-cpu">Computer</span><span class="short-cpu">CPU</span>', 2]]
+    ? [['You', you], ['Friend', 1], ['<span class="full-cpu">Computer</span><span class="short-cpu">CPU</span>', 2]]
     : [['Human', 1], ['Computer', 2]]
   if (fresh) options.unshift(['Off', 0])
   const choices = segments(`player${c}`, value, options)
