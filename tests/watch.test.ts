@@ -60,3 +60,16 @@ it('gives rooms saved before watch links a watch address', () => {
   expect(Room.restore(JSON.stringify(old)).watchId).toMatch(/^[0-9a-f]{48}$/)
   expect(Room.restore(room.serialize()).watchId).toBe(watchId)
 })
+
+it('lets a latecomer take over a computer after the start', () => {
+  const room = new Room({ type: 'create', seat: 0, name: '', delay: 650, config: { ...config, players: [1, 0, 2, 0] } })
+  room.join(0, 'Host')
+  expect(() => room.join(2, 'Early')).toThrow('Seat unavailable')
+  room.act(0, { type: 'start', revision: room.revision, vacant: {} })
+  expect(() => room.join(0, 'Intruder')).toThrow('Seat unavailable')
+  const credentials = room.join(2, 'Late')
+  expect(room.seat(credentials)).toBe(2)
+  expect(room.game.players[2]).toBe(1)
+  expect(room.snapshot(2).names[2]).toBe('Late')
+  expect(() => room.join(2, 'Later')).toThrow('Seat unavailable')
+})

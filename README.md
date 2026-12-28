@@ -24,7 +24,7 @@ The new version uses TypeScript and SVG. I used AI assistance for the port, incl
 
 ## Play online with friends
 
-Choose **New game → Play online with friends**, pick **You** on your color (or pair in doubles), leave the other seats **Open** or give them to the computer, and create the room. Send the invite link to your friends; no account is needed. Anyone with the invite link can take an open seat, so share it only with people you want playing. To let others follow along, send the separate watch link from the waiting room or the **Share** button. The host starts the game.
+Choose **New game → Play online with friends**, pick **You** on your color (or pair in doubles), leave the other seats **Open** or give them to the computer, and create the room. Send the invite link to your friends; no account is needed. Anyone with the invite link can take an open seat, so share it only with people you want playing. To let others follow along, send the separate watch link from the waiting room or the **Share** button. The host starts the game. Once it is under way, anyone with the invite link can still take over a computer player.
 
 Seated players can send preset reactions from **React** once the game starts. They float up from the sender’s name and are not stored. You can mute other people’s reactions on your device.
 

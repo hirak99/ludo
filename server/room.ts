@@ -3,7 +3,7 @@ import { newGame, pass, play, roll } from '../src/engine/game'
 import { chooseMove, legalMoves } from '../src/engine/moves'
 import { validateGame } from '../src/engine/persistence'
 import { traceMove, type TrailStep } from '../src/engine/trail'
-import { colors, names, seats, side, standings, type Config, type Game } from '../src/engine/types'
+import { colors, names, seats, side, standings, takeable, type Config, type Game } from '../src/engine/types'
 import type { Command, Credentials, Snapshot } from '../src/multiplayer/protocol'
 
 const secret = () => randomBytes(24).toString('hex')
@@ -114,12 +114,13 @@ export class Room {
   }
 
   join(seat: number, name: string): Credentials {
-    requireValid(
-      !this.started && seats(this.game).includes(seat) && this.game.players[seat] === 1 && !this.labels[seat],
-      'Seat unavailable',
-    )
+    const open = this.started
+      ? takeable(this.game).includes(seat)
+      : seats(this.game).includes(seat) && this.game.players[seat] === 1 && !this.labels[seat]
+    requireValid(open, 'Seat unavailable')
     requireValid(typeof name === 'string' && name.length <= 20 && !/[\x00-\x1f]/.test(name), 'Invalid name')
     const token = secret()
+    if (this.started) this.control(seat, 1)
     this.tokens.set(token, seat)
     this.labels[seat] = name.trim() || names[seat]
     this.revision++
@@ -127,6 +128,13 @@ export class Room {
     // Provision a distinct standby key per seat, so succession survives a lost notification.
     this.hostKeys[seat] = secret()
     return { token, hostToken: this.hostKeys[seat] }
+  }
+
+  // Hands a seat, and its partner color in doubles, to a person or the computer.
+  private control(seat: number, player: number) {
+    const players = this.game.players.map((p, i) => (side(this.game, i) === seat ? player : p))
+    this.game = { ...this.game, players }
+    if (this.reservation) this.reservation = { ...this.reservation, players }
   }
 
   seat(credentials?: Credentials) {
@@ -180,9 +188,7 @@ export class Room {
       delete this.labels[c]
       delete this.hostKeys[c]
       delete this.away[c]
-      const players = g.players.map((p, i) => (side(g, i) === c ? 2 : p))
-      this.game = { ...g, players }
-      if (this.reservation) this.reservation = { ...this.reservation, players }
+      this.control(c, 2)
       this.activity = Date.now()
       if (this.automatic && c === g.turn) this.due = this.activity + this.delay
       this.revision++

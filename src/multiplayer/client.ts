@@ -1,4 +1,4 @@
-import { defaults, names, seats, mate, type Config } from '../engine/types'
+import { defaults, names, seats, mate, takeable, type Config } from '../engine/types'
 import { setup, wireSetup, readConfig, readOnlineSeat, dot } from '../ui/setup'
 import type { Command, Reply, Snapshot } from './protocol'
 import { reactions } from './reactions'
@@ -35,6 +35,8 @@ export class Online {
   private pending?: Command
   private availability?: ReturnType<typeof monitor>
   private error = ''
+  private offered = false
+  private joining = false
   private reactions?: ReturnType<typeof reactions>
   constructor(
     private display: (state: Snapshot) => void,
@@ -72,7 +74,13 @@ export class Online {
     share.innerHTML = `${icon('share')}Share`
     share.hidden = true
     share.onclick = () => this.shareGame()
-    byId('tools').prepend(byId('react'), share)
+    const join = document.createElement('button')
+    join.id = 'takeover'
+    join.type = 'button'
+    join.textContent = 'Join'
+    join.hidden = true
+    join.onclick = () => this.offerSeats()
+    byId('tools').prepend(join, byId('react'), share)
     byId('new').onclick = () => navigate('')
     window.addEventListener('hashchange', () => location.reload())
     if (location.hash === '#online') {
@@ -157,7 +165,33 @@ export class Online {
     }
     dialog.showModal()
   }
+  private canJoin(s: Snapshot) {
+    return s.started && s.seat === null && !this.watching && takeable(s.game).length > 0
+  }
+  private offerSeats() {
+    const s = this.state!
+    const dialog = document.querySelector('dialog')!
+    this.offered = this.joining = true
+    byId('title').textContent = 'Join this game'
+    byId('content').innerHTML = nameField
+    ;(byId('nickname') as HTMLInputElement).value = localStorage.getItem(nameKey) ?? ''
+    for (const c of takeable(s.game)) {
+      const b = document.createElement('button')
+      b.className = 'option'
+      b.type = 'button'
+      b.innerHTML = `${dot(c)} Take over ${seatName(s.game, c)}`
+      b.onclick = () => this.send({ type: 'join', seat: c, name: rememberName() })
+      byId('content').append(b)
+    }
+    byId('buttons').innerHTML = '<button type="button">Just watch</button>'
+    byId('buttons').querySelector('button')!.onclick = () => dialog.close()
+    byId('error').textContent = ''
+    form.onsubmit = (e) => e.preventDefault()
+    dialog.addEventListener('close', () => (this.joining = false), { once: true })
+    dialog.showModal()
+  }
   private updatePresence(s: Snapshot) {
+    byId('takeover').hidden = !this.canJoin(s)
     byId('shareGame').hidden = !s.started
     byId('manageSeats').hidden = s.seat !== s.host || !s.replaceable.length
     byId('status').textContent =
@@ -259,7 +293,10 @@ export class Online {
     const s = this.state!
     const dialog = document.querySelector('dialog')!
     byId('title').textContent = 'Share this game'
-    byId('content').innerHTML = inviteRow('watch', 'Watch link', 'Friends can follow along')
+    byId('content').innerHTML =
+      (!this.watching && takeable(s.game).length
+        ? inviteRow('play', 'Invite to play', 'Can take over a computer')
+        : '') + inviteRow('watch', 'Invite to watch', 'Watch only')
     byId('buttons').innerHTML = '<button type="button">Close</button>'
     byId('buttons').querySelector('button')!.onclick = () => dialog.close()
     byId('error').textContent = ''
@@ -370,6 +407,8 @@ export class Online {
             dialog.close()
           }
           this.updatePresence(reply)
+          if (this.joining && !this.canJoin(reply)) document.querySelector('dialog')!.close()
+          else if (!this.offered && this.canJoin(reply)) this.offerSeats()
           this.display(reply)
           this.reactions!.update(reply)
           if (reply.spinning) this.spin()

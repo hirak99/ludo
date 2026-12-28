@@ -59,6 +59,10 @@ export function standings(g: Game): number[] | null {
   const remaining = seats(g).filter((c) => !g.winners.includes(c))
   return remaining.length === 1 ? [...g.winners, ...remaining] : null
 }
+// Computer seats that someone arriving after the start may play instead.
+export function takeable(g: Game) {
+  return standings(g) ? [] : seats(g).filter((c) => g.players[c] === 2 && !g.winners.includes(c))
+}
 export function star(g: Config, p: number) {
   return (
     p < 52 &&

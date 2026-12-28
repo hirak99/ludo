@@ -29,7 +29,7 @@ it('requires the host to resolve vacancies without dropping below two players', 
   expect(() => room.act(2, { ...cmd, vacant: { 0: 0, 1: 0 } })).toThrow()
   room.act(2, { ...cmd, vacant: { 0: 2, 1: 0 } })
   expect(room.game.players).toEqual([2, 0, 1, 0])
-  expect(() => room.join(0, 'Late')).toThrow()
+  expect(() => room.join(1, 'Late')).toThrow() // Off, so there is no computer to take over.
   while (room.automatic) room.tick()
   expect(room.game.turn).toBe(2)
 })
