@@ -1,5 +1,5 @@
 import { colors, inks, names, palette, star, type Game, type Move } from '../engine/types'
-import type { TrailStep } from '../engine/trail'
+import { pathSince, type TrailStep } from '../engine/trail'
 
 const size = 408
 const ink = '#263552'
@@ -11,8 +11,10 @@ const starPath = 'M0-8 1.9-2.6 7.6-2.5 3.1 1 4.7 6.5 0 3.3-4.7 6.5-3.1 1-7.6-2.5
 interface Point { x: number; y: number }
 interface Rect extends Point { w: number; h: number }
 interface Peg { color: number; index: number }
-interface Placement extends Point { radius: number }
-interface Flight { mark: SVGGraphicsElement; animation: Animation }
+interface Placement extends Point { radius: number; position: number }
+// `points` are on the board; more than two means the peg hops square by square.
+interface Path { points: Point[]; duration: number; delay: number }
+interface Flight extends Path { mark: SVGGraphicsElement; animation: Animation }
 interface BoardState {
   id: string
   svg: SVGSVGElement
@@ -56,6 +58,11 @@ const rects = Array.from({ length: 77 }, (_, position) => positionRect(position)
 
 function center({ x, y, w, h }: Rect): Point { return { x: x + w / 2, y: y + h / 2 } }
 
+function waypoint(position: number, color: number, index: number): Point {
+  if (position === 76) return rotate(162, 204, color)
+  return position >= 72 ? cup(position, index) : center(rects[position])
+}
+
 function rect({ x, y, w, h }: Rect, radius: number, attrs: string): string {
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${radius}" ${attrs}/>`
 }
@@ -84,7 +91,7 @@ function placements(groups: Peg[][]): Map<string, Placement> {
         const row = pegs.filter(peg => peg.color === color)
         row.forEach(({ index }, slot) => {
           const offset = ((row.length - 1) / 2 - slot) * 14
-          result.set(`${color}-${index}`, { ...rotate(162, 204 + offset, color), radius: 9.4 })
+          result.set(`${color}-${index}`, { ...rotate(162, 204 + offset, color), radius: 9.4, position })
         })
       }
       return
@@ -100,7 +107,7 @@ function placements(groups: Peg[][]): Map<string, Placement> {
         const spread = pegs.length === 1 ? 0 : 16 * (i / (pegs.length - 1) - 0.5)
         point = { x: x + (across ? spread : 0), y: y + (across ? 0 : spread) }
       }
-      result.set(`${color}-${index}`, { ...point, radius: position >= 72 ? 11 : radius })
+      result.set(`${color}-${index}`, { ...point, radius: position >= 72 ? 11 : radius, position })
     })
   })
   return result
@@ -200,10 +207,7 @@ function squareNumbers(): string {
 function trailPaths(trail: TrailStep[]): string {
   return trail.map(({ pegs, path }, i) => {
     const { color, index } = pegs[0]
-    const points = path.map(p => {
-      if (p === 76) return rotate(162, 204, color)
-      return p >= 72 ? cup(p, index) : center(rects[p])
-    })
+    const points = path.map(p => waypoint(p, color, index))
     // A peg that moves twice leaves one joined path, marked only where it began.
     const joined = trail.slice(0, i).some(step => step.path.at(-1) === path[0] &&
       step.pegs.some(peg => peg.color === color && peg.index === index))
@@ -326,21 +330,65 @@ function currentPlacements(state: BoardState): Map<string, Point> {
   return positions
 }
 
-function animatePieces(state: BoardState, positions: Map<string, Point>, slide: number): void {
+function fly(mark: SVGGraphicsElement, { points, duration, delay }: Path): Animation {
+  const end = points[points.length - 1]
+  const shift = (p: Point, lift = 0) => `translate(${p.x - end.x}px, ${p.y - end.y - lift}px)`
+  const hops = points.length - 1
+  if (hops === 1)
+    return mark.animate([{ transform: shift(points[0]) }, { transform: shift(end) }],
+      { duration, delay, fill: 'backwards', easing: 'cubic-bezier(.22,.75,.30,1)' })
+  const frames = points.slice(0, -1).flatMap((p, i) => {
+    const next = points[i + 1]
+    const middle = { x: (p.x + next.x) / 2, y: (p.y + next.y) / 2 }
+    // Lift, land, then rest on the square for the last part of the step.
+    return [
+      { offset: i / hops, transform: shift(p) },
+      { offset: (i + .35) / hops, transform: shift(middle, 6) },
+      { offset: (i + .7) / hops, transform: shift(next) },
+    ]
+  })
+  return mark.animate([...frames, { offset: 1, transform: shift(end) }], { duration, delay, fill: 'backwards' })
+}
+
+function animatePieces(state: BoardState, previous: BoardState, positions: Map<string, Point>,
+  trail: TrailStep[], slide: number): void {
+  const paths: [string, SVGGraphicsElement, Path, number][] = []
+  const captured: typeof paths = []
+  let arrival = 0
   state.svg.querySelectorAll<SVGGraphicsElement>('[data-peg]').forEach(mark => {
     const key = mark.dataset.peg!
     const next = state.pegs.get(key)!
+    const old = previous.pegs.get(key)
     const from = positions.get(key)
-    if (!from || typeof mark.animate !== 'function') return
-    const dx = from.x - next.x, dy = from.y - next.y
-    const distance = Math.hypot(dx, dy)
-    if (distance < .5) return
-    const animation = mark.animate([
-      { transform: `translate(${dx}px, ${dy}px)` },
-      { transform: 'translate(0px, 0px)' },
-    ], { duration: slide * Math.min(410, 140 + distance), easing: 'cubic-bezier(.22,.75,.30,1)' })
-    state.flights.set(key, { mark, animation })
+    if (!old || !from || typeof mark.animate !== 'function') return
+    const flight = previous.flights.get(key)
+    if (old.position === next.position && flight?.animation.playState === 'running') {
+      // Redrawn mid-flight, say by another player's update: carry on along the same path.
+      const points = [...flight.points.slice(0, -1), next]
+      paths.push([key, mark, { points, duration: flight.duration, delay: flight.delay },
+        Number(flight.animation.currentTime ?? 0)])
+      return
+    }
+    if (Math.hypot(from.x - next.x, from.y - next.y) < .5) return
+    const [color, index] = key.split('-').map(Number)
+    const squares = old.position === next.position ? undefined
+      : pathSince(trail, color, index, old.position, next.position)
+    const points = [from, ...(squares?.slice(1, -1).map(p => waypoint(p, color, index)) ?? []), next]
+    const hops = points.length - 1
+    const duration = slide * (hops > 1
+      ? Math.min(600, 100 * hops)
+      : Math.min(410, 140 + Math.hypot(from.x - next.x, from.y - next.y)))
+    const sentHome = old.position < 72 && next.position >= 72 && next.position < 76
+    if (!sentHome) arrival = Math.max(arrival, duration)
+    ;(sentHome ? captured : paths).push([key, mark, { points, duration, delay: 0 }, 0])
   })
+  // A captured peg stays put until the capturing peg gets there.
+  for (const [, , path] of captured) path.delay = arrival
+  for (const [key, mark, path, elapsed] of [...paths, ...captured]) {
+    const animation = fly(mark, path)
+    animation.currentTime = elapsed
+    state.flights.set(key, { mark, animation, ...path })
+  }
 }
 
 export function renderBoard(
@@ -390,7 +438,7 @@ export function renderBoard(
   host.replaceChildren(svg)
   previous?.flights.forEach(flight => flight.animation.cancel())
   boards.set(host, state)
-  if (from) animatePieces(state, from, slide)
+  if (from) animatePieces(state, previous!, from, trail, slide)
   if (hadFocus) {
     const nextFocus = (focused == null ? null : svg.querySelector<SVGGElement>(`.ludo-action[data-position="${focused}"]`))
       ?? svg.querySelector<SVGGElement>('.ludo-action') ?? svg

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { newGame, play } from '../src/engine/game'
-import { route, traceMove } from '../src/engine/trail'
+import { pathSince, route, traceMove } from '../src/engine/trail'
 import { defaults, type Game, type Move, type Rules } from '../src/engine/types'
 
 function trace(pegs: number[][], move: Move, rules: Partial<Rules> = {}) {
@@ -39,4 +39,17 @@ it('traces a pair capturing a pair, including in Elimination', () => {
     expect(step.captured).toEqual([0, 0])
     expect(step.path).toEqual([22, 23, 24])
   }
+})
+it('finds the squares a peg crossed since it was last drawn', () => {
+  const peg = [{ color: 0, index: 0 }]
+  const trail = [
+    { pegs: peg, path: [3, 4, 5], captured: [] },
+    { pegs: peg, path: [5, 6, 52], captured: [] },
+  ]
+  expect(pathSince(trail, 0, 0, 5, 52)).toEqual([5, 6, 52])
+  expect(pathSince(trail, 0, 0, 3, 52)).toEqual([3, 4, 5, 6, 52])
+  // Undo and loading move pegs in ways the trail does not describe.
+  expect(pathSince(trail, 0, 0, 52, 3)).toBeUndefined()
+  expect(pathSince([], 0, 0, 3, 5)).toBeUndefined()
+  expect(pathSince(trail, 0, 1, 3, 52)).toBeUndefined()
 })

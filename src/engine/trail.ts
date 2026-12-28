@@ -23,6 +23,17 @@ export function route(from: number, to: number, color: number): number[] {
   return path
 }
 
+/** The squares a peg has crossed since it stood on `from`, if the trail explains how it reached `to`. */
+export function pathSince(trail: TrailStep[], color: number, index: number, from: number, to: number) {
+  let path: number[] = []
+  for (const step of trail) {
+    if (!step.pegs.some(peg => peg.color === color && peg.index === index)) continue
+    path = path.at(-1) === step.path[0] ? path.concat(step.path.slice(1)) : step.path
+  }
+  const start = path.lastIndexOf(from, -2)
+  return path.at(-1) === to && start >= 0 ? path.slice(start) : undefined
+}
+
 /** Describe a move by comparing the pegs before and after it. */
 export function traceMove(before: Game, after: Game, move: Move): TrailStep {
   const pegs: PegId[] = []
