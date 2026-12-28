@@ -53,7 +53,7 @@ function peg(color: number, r: number): string {
     const a = (i + .5) * Math.PI / 4
     return `<circle cx="${(Math.cos(a) * size).toFixed(2)}" cy="${(Math.sin(a) * size).toFixed(2)}" r="${size * .09}" fill="#fff4cf"/>`
   }).join('')
-  return `<circle cx="${size * .22}" cy="${size * .28}" r="${size * 1.18}" fill="#1b1a17" opacity=".35"/>
+  return `<circle cx="${size * .11}" cy="${size * .14}" r="${size * 1.18}" fill="#1b1a17" opacity=".35"/>
     <circle r="${size * 1.18}" fill="${steel[color]}"/>
     <circle r="${size}" fill="#e9c772"/>${studs}
     <circle r="${size * .84}" fill="${enamel[color]}" stroke="${steel[color]}" stroke-width=".6"/>
