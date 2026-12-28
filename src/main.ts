@@ -292,7 +292,7 @@ function step(auto = false) {
     if (reserved) {
       dieButton.innerHTML = pips(reserved)
       dieButton.classList.toggle('six', reserved === 6)
-      dieButton.classList.add('rolling')
+      tossDie()
     }
     return
   }
@@ -310,9 +310,7 @@ function step(auto = false) {
       }, settleMs)
     }
     commit(next)
-    dieButton.classList.remove('rolling')
-    void dieButton.offsetWidth
-    dieButton.classList.add('rolling')
+    tossDie()
     return
   }
   const options = moves()
@@ -359,6 +357,13 @@ function startHold() {
 // An online room's board is the host's choice and leaves this device's preference alone.
 function currentTheme(): Theme {
   return online ? online.state?.theme ?? 'modern' : prefs.theme
+}
+// The landing tumble belongs to dice that turn.
+function tossDie() {
+  dieButton.classList.remove('rolling')
+  if (!boardThemes[currentTheme()].hold.spin) return
+  void dieButton.offsetWidth
+  dieButton.classList.add('rolling')
 }
 function spinDie() {
   const { spin, jitter } = boardThemes[currentTheme()].hold
