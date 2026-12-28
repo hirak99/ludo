@@ -12,7 +12,7 @@ import {
   type Move,
 } from './engine/types'
 import { newGame, pass, play, roll } from './engine/game'
-import { chooseMove, legalMoves } from './engine/moves'
+import { chooseMove, legalMoves, skipsLane } from './engine/moves'
 import { traceMove, type TrailStep } from './engine/trail'
 import { parseSave, validateGame } from './engine/persistence'
 import { renderBoard } from './ui/board'
@@ -219,6 +219,23 @@ function pips(value: number) {
 function miniDie(value: number) {
   return `<span class="mini ${value === 6 ? 'six' : ''}" aria-hidden="true">${pips(value)}</span>`
 }
+// A move picked by hand. Another lap is easy to tap by mistake, so confirm it.
+function pickMove(move: Move) {
+  if (!skipsLane(move, moves())) {
+    playMove(move)
+    return dialog.close()
+  }
+  modal(
+    'Go around again?',
+    '<p>This roll can take you into your home lane. This move skips it for another lap.</p>',
+    'Go around',
+    () => {
+      // An online game can move on while the question is open.
+      const key = JSON.stringify(move)
+      if (!computer() && moves().some((m) => JSON.stringify(m) === key)) playMove(move)
+    },
+  )
+}
 function clickBoard(p: number) {
   if (el('board').inert || computer() || over(game)) return
   if (game.canRoll) {
@@ -232,7 +249,7 @@ function clickBoard(p: number) {
   }
   const options = filteredMoves(moves())
   const choices = options.filter((m) => m.from === selected && m.to === p)
-  if (choices.length === 1) return playMove(choices[0])
+  if (choices.length === 1) return pickMove(choices[0])
   if (choices.length) {
     modal(
       new Set(choices.map((m) => m.die)).size > 1 ? 'Choose a roll' : 'Which pegs?',
@@ -246,10 +263,7 @@ function clickBoard(p: number) {
     )
     form.querySelectorAll<HTMLButtonElement>('.option').forEach(
       (b, i) =>
-        (b.onclick = () => {
-          playMove(choices[i])
-          dialog.close()
-        }),
+        (b.onclick = () => pickMove(choices[i])),
     )
     return
   }

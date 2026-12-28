@@ -352,3 +352,9 @@ export function chooseMove(g: Game, blunder: number, random = Math.random): Move
   const candidates = ranked.filter(candidate => candidate.score >= threshold)
   return candidates[Math.floor(random() * candidates.length)].move
 }
+
+// True for another lap when the same roll could have taken the same peg into its home lane.
+export function skipsLane(move: Move, options: Move[]) {
+  return move.to < TRACK && options.some(o => o.from === move.from && o.die === move.die &&
+    o.to >= TRACK && o.colors.join() === move.colors.join())
+}
