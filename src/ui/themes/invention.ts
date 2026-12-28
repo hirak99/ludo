@@ -1,7 +1,8 @@
 // The Age of Invention board: a riveted machine for each corner, on drafting paper.
-import { colors, names, star, type Game } from '../engine/types'
+import { colors, names, star, type Game } from '../../engine/types'
+import drafting from './drafting.svg'
+import type { BoardContext, BoardTheme, Rect } from './types'
 
-interface Rect { x: number; y: number; w: number; h: number }
 
 const enamel = ['#c2382f', '#1c7a5b', '#d99413', '#2b62b3']
 const steel = ['#6e1712', '#0b4433', '#724a05', '#132f66']
@@ -46,7 +47,7 @@ function machine(color: number, main: string, trim: string, hole: string): strin
     <circle cy="-6" r="1.800" fill="${hole}"/></g>`
 }
 
-export function inventionPeg(color: number, r: number): string {
+function peg(color: number, r: number): string {
   const size = r * 1.08
   const studs = Array.from({ length: 8 }, (_, i) => {
     const a = (i + .5) * Math.PI / 4
@@ -153,9 +154,28 @@ function observatory(id: string): string {
     <rect x="148" y="148" width="112" height="112" rx="3" fill="none" stroke="${line}" stroke-width="1.200"/>`
 }
 
-export function inventionBoard(id: string, game: Game, rects: Rect[]): string {
+function board({ id, game, rects }: BoardContext): string {
   return `${definitions(id)}
     <rect x="-3" y="-3" width="414" height="414" rx="10" fill="url(#${id}-brass)" stroke="#3a2c10" stroke-width="1.200"/>
     <rect x="1" y="1" width="406" height="406" rx="7" fill="${paper}"/><rect x="1" y="1" width="406" height="406" rx="7" fill="url(#${id}-grid)"/>
     ${colors.map(c => yard(id, c, rects[72 + c])).join('')}${track(game, rects)}${directions()}${observatory(id)}`
+}
+
+export const invention: BoardTheme = {
+  label: 'Age of Invention',
+  board,
+  peg,
+  halo: false,
+  // A mechanical rattle: the die shakes without turning.
+  hold: { spin: false, jitter: 14 },
+  style: {
+    '--die-face': 'linear-gradient(145deg, #fdfdfc, #c9ced3 45%, #eef0f2 60%, #a6adb5)',
+    '--pip': 'linear-gradient(135deg, #3d464f, #77818b 55%, #525c66)',
+    '--pip-six': 'linear-gradient(135deg, #6e3218, #d08054 50%, #8f4524)',
+    // Square holes, shaded on the top left and lit on the bottom right.
+    '--pip-radius': '1px',
+    '--pip-shadow': 'inset 1.5px 1.5px 2px #000a, 1px 1px 0 #fff',
+    '--pip-shadow-mini': 'inset 0.5px 0.5px 1px #000a, 0.5px 0.5px 0 #fff',
+    '--page': `url("${drafting}") 0 0 / 480px 420px, #ece6d5 fixed`,
+  },
 }

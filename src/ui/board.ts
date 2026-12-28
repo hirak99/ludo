@@ -1,26 +1,14 @@
-import { colors, inks, names, palette, star, type Game, type Move, type Theme } from '../engine/types'
+import { colors, inks, names, palette, type Game, type Move, type Theme } from '../engine/types'
 import { pathSince, type TrailStep } from '../engine/trail'
-// The artwork of the original Windows game, enlarged without smoothing.
-import legacyBoard from './legacy/board.png'
-import legacyRed from './legacy/red.png'
-import legacyGreen from './legacy/green.png'
-import legacyYellow from './legacy/yellow.png'
-import legacyBlue from './legacy/blue.png'
-
-import { fantasyBoard, fantasyPeg } from './fantasy'
-import { inventionBoard, inventionPeg } from './invention'
+import { boardThemes } from './themes'
+import { center, rect } from './themes/shared'
+import type { BoardTheme, Rect } from './themes/types'
 
 const size = 408
-const legacyFills = ['#f00', '#008000', '#ff0', '#00f']
-const legacyPegs = [legacyRed, legacyGreen, legacyYellow, legacyBlue]
 const ink = '#263552'
 const paper = '#fff9eb'
-const dark = ['#82312f', '#145741', '#865711', '#224d86']
-const light = ['#f68a7a', '#63b994', '#ffd771', '#83aef0']
-const starPath = 'M0-8 1.9-2.6 7.6-2.5 3.1 1 4.7 6.5 0 3.3-4.7 6.5-3.1 1-7.6-2.5-1.9-2.6Z'
 
 interface Point { x: number; y: number }
-interface Rect extends Point { w: number; h: number }
 interface Peg { color: number; index: number }
 interface Placement extends Point { radius: number; position: number }
 // `points` are on the board; more than two means the peg hops square by square.
@@ -67,15 +55,9 @@ function positionRect(position: number): Rect {
 
 const rects = Array.from({ length: 77 }, (_, position) => positionRect(position))
 
-function center({ x, y, w, h }: Rect): Point { return { x: x + w / 2, y: y + h / 2 } }
-
 function waypoint(position: number, color: number, index: number): Point {
   if (position === 76) return rotate(162, 204, color)
   return position >= 72 ? cup(position, index) : center(rects[position])
-}
-
-function rect({ x, y, w, h }: Rect, radius: number, attrs: string): string {
-  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${radius}" ${attrs}/>`
 }
 
 function groupByPosition(game: Game): Peg[][] {
@@ -129,100 +111,13 @@ function definitions(id: string): string {
     <linearGradient id="${id}-paper" x2="0.88" y2="1">
       <stop stop-color="#fffbf0"/><stop offset="1" stop-color="#eedcc0"/>
     </linearGradient>
-    <linearGradient id="${id}-tile" x2="0.5" y2="1">
-      <stop stop-color="#fffcf1"/><stop offset="1" stop-color="#f4e7ce"/>
-    </linearGradient>
-    <pattern id="${id}-print" width="4" height="4" patternUnits="userSpaceOnUse">
-      <circle cx=".6" cy=".8" r=".32" fill="${ink}" opacity=".25"/>
-      <circle cx="2.8" cy="2.7" r=".43" fill="white" opacity=".42"/>
-    </pattern>
-    ${colors.map(c => `<linearGradient id="${id}-yard-${c}" x2="0.9" y2="1">
-      <stop stop-color="${palette[c]}" stop-opacity=".16"/>
-      <stop offset="1" stop-color="${palette[c]}" stop-opacity=".37"/>
-    </linearGradient>
-    <radialGradient id="${id}-peg-${c}" cx="34%" cy="25%" r="76%">
-      <stop stop-color="${light[c]}"/><stop offset=".44" stop-color="${palette[c]}"/>
-      <stop offset="1" stop-color="${dark[c]}"/>
-    </radialGradient>`).join('')}
   </defs>`
 }
 
-function yard(id: string, color: number): string {
-  const outer = rects[72 + color]
-  const { x, y } = outer
-  const panel = { x: x - 29, y: y - 29, w: 139, h: 139 }
-  const { x: cx } = center(outer)
-  const cups = [22, 59].flatMap(i => [22, 59].map(j => `
-    <circle cx="${x + i}" cy="${y + j}" r="14.1" fill="${dark[color]}" fill-opacity=".11" stroke="${dark[color]}" stroke-opacity=".38" stroke-width=".85"/>
-    <circle cx="${x + i}" cy="${y + j + .8}" r="11.7" fill="none" stroke="#fff9ed" stroke-opacity=".85" stroke-width=".7"/>`)).join('')
-  return `${rect(panel, 10, `fill="url(#${id}-yard-${color})" stroke="${dark[color]}" stroke-opacity=".72"`)}
-    ${rect({ x: panel.x + 4, y: panel.y + 4, w: 131, h: 131 }, 7, `fill="none" stroke="${dark[color]}" stroke-opacity=".23"`)}
-    ${rect(outer, 12, `fill="${paper}" stroke="${dark[color]}" stroke-opacity=".62" stroke-width="1"`)}
-    ${cups}
-    <text x="${cx}" y="${y - 9}" class="ludo-yard-name" fill="${dark[color]}" text-anchor="middle">${names[color]}</text>
-    <path d="M${cx - 14} ${y + 94}h9m10 0h9m-14 -2.4 2.4 2.4-2.4 2.4-2.4-2.4Z" fill="none" stroke="${dark[color]}" stroke-linecap="round" opacity=".7"/>`
-}
-
-function track(id: string, game: Game): string {
-  return rects.slice(0, 72).map((area, position) => {
-    const { x, y } = center(area)
-    const start = position < 52 && position % 13 === 8
-    const safety = position < 52 && position % 13 === 3
-    const lane = position >= 52
-    const color = Math.floor(lane ? (position - 52) / 5 : position / 13)
-    const fill = start ? palette[color] : `url(#${id}-tile)`
-    const line = lane || start ? dark[color] : ink
-    const starFill = start && color !== 2 ? '#fff8e9' : dark[color]
-    return `${rect(area, 2.6, `fill="${fill}" stroke="${line}" stroke-opacity=".56" stroke-width=".8"`)}
-      ${lane ? rect(area, 2.6, `fill="${palette[color]}" opacity=".23"`) : ''}
-      ${start || safety ? `<path d="${starPath}" transform="translate(${x} ${y})" fill="${starFill}" opacity="${star(game, position) ? '.95' : '.3'}"/>` : ''}`
-  }).join('')
-}
-
-function directions(): string {
-  // Exit arrows and the curved approach into each lane echo BOARD.BMP.
-  return colors.map(c => `<g transform="rotate(${90 * c} 204 204)" fill="none" stroke="${dark[c]}" stroke-opacity=".55" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M84 166h37m-4-3 4 3-4 3m-27-6 4 3-4 3"/>
-    <path d="M44 244C23 244 10 234 11 219S24 203 40 204m-4-3.2 4 3.2-4.4 2.5"/>
-  </g>`).join('')
-}
-
-function finish(): string {
-  return `<rect x="148" y="148" width="112" height="112" rx="4" fill="${paper}"/>
-    ${colors.map(c => `<path d="M149 149 204 204 149 259Z" transform="rotate(${90 * c} 204 204)" fill="${palette[c]}" fill-opacity=".34" stroke="${dark[c]}" stroke-opacity=".38" stroke-width=".8"/>`).join('')}
-    <rect x="148" y="148" width="112" height="112" rx="4" fill="none" stroke="${ink}" stroke-opacity=".7"/>
-    <circle cx="204" cy="204" r="16" fill="${paper}" stroke="${ink}" stroke-width="1"/>
-    <circle cx="204" cy="204" r="13" fill="none" stroke="${ink}" stroke-opacity=".42" stroke-width=".65"/>
-    <path d="${starPath}" transform="translate(204 204)" fill="${ink}"/>`
-}
-
-// The old board paints every star, so fade the ones the rules have switched off.
-function legacyStars(game: Game): string {
-  return rects.slice(0, 52).map((area, position) => {
-    const start = position % 13 === 8
-    if ((!start && position % 13 !== 3) || star(game, position)) return ''
-    return rect(area, 0, `fill="${start ? legacyFills[Math.floor(position / 13)] : '#fff'}" opacity=".7"`)
-  }).join('')
-}
-
-function pieces(id: string, placed: Map<string, Placement>, theme: Theme): string {
-  return Array.from(placed, ([key, { x, y, radius: r }]) => {
-    const color = Number(key[0])
-    // The light rim keeps a peg visible on the old board's solid squares of its own color.
-    if (theme === 'legacy') return `<g transform="translate(${x} ${y})"><g data-peg="${key}">
-      <circle r="${r * 1.12}" fill="#fff"/>
-      <image href="${legacyPegs[color]}" x="${-r * 1.02}" y="${-r * 1.02}" width="${r * 2.04}" height="${r * 2.04}"/>
-    </g></g>`
-    if (theme === 'invention') return `<g transform="translate(${x} ${y})"><g data-peg="${key}">${inventionPeg(color, r)}</g></g>`
-    if (theme === 'fantasy') return `<g transform="translate(${x} ${y})"><g data-peg="${key}">${fantasyPeg(color, r, id)}</g></g>`
-    return `<g transform="translate(${x} ${y})"><g data-peg="${key}">
-      <ellipse cx=".35" cy="${r * .34}" rx="${r * 1.04}" ry="${r * .82}" fill="#1b1620" opacity=".22"/>
-      <circle cy="${r * .13}" r="${r}" fill="${dark[color]}"/>
-      <circle r="${r}" fill="url(#${id}-peg-${color})" stroke="${dark[color]}" stroke-width=".75"/>
-      <circle r="${r * .76}" fill="none" stroke="#fff9eb" stroke-opacity=".25" stroke-width=".7"/>
-      <path d="M${-r * .57} ${-r * .34} Q${-r * .34} ${-r * .67} ${r * .05} ${-r * .67}" fill="none" stroke="#fff9eb" stroke-opacity=".65" stroke-width="1" stroke-linecap="round"/>
-    </g></g>`
-  }).join('')
+function pieces(id: string, placed: Map<string, Placement>, theme: BoardTheme): string {
+  return Array.from(placed, ([key, { x, y, radius }]) =>
+    `<g transform="translate(${x} ${y})"><g data-peg="${key}">${theme.peg(Number(key[0]), radius, id)}</g></g>`,
+  ).join('')
 }
 
 function squareNumbers(): string {
@@ -251,7 +146,7 @@ function trailPaths(trail: TrailStep[], halo: boolean): string {
 function endDot(state: BoardState, color: number, index: number, position: number, animation: Animation): void {
   const { x, y } = waypoint(position, color, index)
   const dot = state.svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'circle')
-  const halo = state.svg.classList.contains('legacy') ? { stroke: '#fff', 'stroke-width': 1.5, opacity: .8 } : {}
+  const halo = state.svg.classList.contains('halo') ? { stroke: '#fff', 'stroke-width': 1.5, opacity: .8 } : {}
   const attributes = { cx: x, cy: y, r: 4, fill: inks[color], opacity: .5, ...halo }
   for (const [name, value] of Object.entries(attributes)) dot.setAttribute(name, String(value))
   state.svg.querySelector('.ludo-ends')!.append(dot)
@@ -349,7 +244,7 @@ const styles = `<style>
   .ludo-board .ludo-hit { touch-action: manipulation; }
   .ludo-board .ludo-highlight, .ludo-board .ludo-focus, .ludo-board .ludo-roll { pointer-events: none; }
   .ludo-board .ludo-highlight { stroke-width: 1.8; }
-  .ludo-board.legacy .ludo-highlight { filter: drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .8px #fff); }
+  .ludo-board.halo .ludo-highlight { filter: drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .8px #fff); }
   .ludo-board .ludo-source { fill: currentColor; fill-opacity: .12; stroke: currentColor; }
   .ludo-board .ludo-target { fill: currentColor; fill-opacity: .17; stroke: currentColor; stroke-dasharray: 3 2; }
   .ludo-board .ludo-selected { fill: none; stroke: currentColor; stroke-width: 2.6; }
@@ -449,7 +344,8 @@ export function renderBoard(
   const groups = groupByPosition(game)
   const pegs = placements(groups)
   const svg = host.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  svg.setAttribute('class', `ludo-board ${theme}`)
+  const boardTheme = boardThemes[theme]
+  svg.setAttribute('class', `ludo-board ${theme}${boardTheme.halo ? ' halo' : ''}`)
   svg.setAttribute('style', 'display:block;width:100%;height:100%;user-select:none')
   svg.setAttribute('viewBox', '-5 -5 418 418')
   svg.setAttribute('role', 'group')
@@ -459,10 +355,8 @@ export function renderBoard(
     <g aria-hidden="true" pointer-events="none">
       <rect x="-3.5" y="-1" width="415" height="413" rx="15" fill="${ink}" opacity=".21"/>
       <rect x="-3" y="-3" width="414" height="414" rx="14" fill="url(#${id}-paper)" stroke="${ink}" stroke-width="1.25"/>
-      ${theme === 'invention' ? inventionBoard(id, game, rects) : theme === 'fantasy' ? fantasyBoard(id, game, rects) : theme === 'legacy' ? `<image href="${legacyBoard}" x="-.5" y="-.5" width="409" height="409"/>${legacyStars(game)}` : `<rect x="-2" y="-2" width="412" height="412" rx="13" fill="url(#${id}-print)"/>
-      <rect x=".2" y=".2" width="407.6" height="407.6" rx="11" fill="none" stroke="${ink}" stroke-opacity=".28" stroke-width=".7"/>
-      ${colors.map(c => yard(id, c)).join('')}${track(id, game)}${directions()}${finish()}`}
-      ${numbers ? squareNumbers() : ''}${trailPaths(trail, theme === 'legacy')}<g class="ludo-ends"></g>${pieces(id, pegs, theme)}${captureMarks(trail, groups)}${counts(groups)}
+      ${boardTheme.board({ id, game, rects })}
+      ${numbers ? squareNumbers() : ''}${trailPaths(trail, boardTheme.halo)}<g class="ludo-ends"></g>${pieces(id, pegs, boardTheme)}${captureMarks(trail, groups)}${counts(groups)}
     </g>
     ${controls(groups, sources, selected, targets, game.turn)}`
 

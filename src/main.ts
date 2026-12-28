@@ -9,7 +9,8 @@ import {
   side,
   standings,
   type Game,
-  type Move, themes } from './engine/types'
+  type Move, type Theme, themes } from './engine/types'
+import { applyStyle, boardThemes } from './ui/themes'
 import { newGame, pass, play, roll } from './engine/game'
 import { chooseMove, legalMoves, skipsLane } from './engine/moves'
 import { traceMove, type TrailStep } from './engine/trail'
@@ -355,22 +356,28 @@ function startHold() {
     current.spin = spinDie()
   }, holdMs)
 }
+// An online room's board is the host's choice and leaves this device's preference alone.
+function currentTheme(): Theme {
+  return online ? online.state?.theme ?? 'modern' : prefs.theme
+}
 function spinDie() {
+  const { spin, jitter } = boardThemes[currentTheme()].hold
   let face = game.lastRoll || 6
   dieButton.classList.remove('rolling')
-  dieButton.classList.add('spinning')
+  dieButton.classList.add('held')
+  dieButton.classList.toggle('spinning', spin)
   return window.setInterval(() => {
     face = 1 + ((face + Math.floor(Math.random() * 5)) % 6)
     dieButton.classList.toggle('six', face === 6)
     dieButton.innerHTML = pips(face)
     // Wander off center; `translate` composes with the spin's transform.
-    const jitter = () => Math.round((Math.random() - 0.5) * 14)
-    dieButton.style.translate = `${jitter()}px ${jitter()}px`
+    const offset = () => Math.round((Math.random() - 0.5) * jitter)
+    dieButton.style.translate = `${offset()}px ${offset()}px`
   }, 90)
 }
 function stopSpin(timer: number | undefined) {
   clearInterval(timer)
-  dieButton.classList.remove('spinning')
+  dieButton.classList.remove('held', 'spinning')
   dieButton.style.translate = ''
 }
 function endHold() {
@@ -413,9 +420,8 @@ function render() {
   clearTimeout(timer)
   if (online && !online.state?.started) return
   el('turnCard').classList.remove('remind')
-  // An online room's board is the host's choice and leaves this device's preference alone.
-  const theme = online ? online.state!.theme ?? 'modern' : prefs.theme
-  for (const t of themes) document.body.classList.toggle(t, theme === t)
+  const theme = currentTheme()
+  applyStyle(theme)
   const { slide } = speedFor(prefs.delay)
   const places = standings(game)
   el('results').hidden = !places

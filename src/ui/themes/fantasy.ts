@@ -1,11 +1,12 @@
 // The Unicorns & Dragons board. Red and yellow are dragons, green and blue unicorns,
 // so that diagonal partners share a creature.
-import { colors, names, star, type Game } from '../engine/types'
+import { colors, names, star, type Game } from '../../engine/types'
 import { dragon, unicorn, wings } from './creatures'
+import clouds from './clouds.svg'
+import type { BoardContext, BoardTheme, Rect } from './types'
 
-interface Rect { x: number; y: number; w: number; h: number }
 
-export const gems = ['#e0457a', '#17a589', '#eea21c', '#5570e6']
+const gems = ['#e0457a', '#17a589', '#eea21c', '#5570e6']
 const deep = ['#7a1745', '#0a5347', '#7c4a06', '#24307e']
 const pale = ['#ffd3e2', '#c4f2e4', '#ffeab3', '#d5dcff']
 const manes = ['#ffd84d', '#ff9fd0', '#ff7a59', '#ffa8e0']
@@ -40,7 +41,7 @@ function crest(color: number, x: number, y: number, scale: number): string {
     <path d="${c.mane}"/><path d="${c.head}"/><path d="${c.horn}"/><path d="${c.eye}" fill="${deep[color]}" fill-opacity=".3"/></g>`
 }
 
-export function fantasyPeg(color: number, r: number, id: string): string {
+function peg(color: number, r: number, id: string): string {
   const c = creature(color)
   const size = r * 1.08
   return `<ellipse cy="${size * .5}" rx="${size * 1.12}" ry="${size * .85}" fill="#2a1246" opacity=".35"/>
@@ -143,8 +144,22 @@ function castle(id: string): string {
     ${heart(204, 204, .55, '#e0457a')}`
 }
 
-export function fantasyBoard(id: string, game: Game, rects: Rect[]): string {
+function board({ id, game, rects }: BoardContext): string {
   return `${definitions(id)}
     <rect x="-3" y="-3" width="414" height="414" rx="18" fill="url(#${id}-dream)" stroke="${plum}" stroke-width="1.4"/>
     ${colors.map(c => yard(id, c, rects[72 + c])).join('')}${track(id, game, rects)}${directions()}${castle(id)}`
+}
+
+export const fantasy: BoardTheme = {
+  label: 'Unicorns & Dragons',
+  board,
+  peg,
+  halo: false,
+  hold: { spin: true, jitter: 14 },
+  style: {
+    '--die-face': 'linear-gradient(150deg, #fff, #ecdcff 55%, #ffd3ea)',
+    '--pip': '#6b3fb0',
+    '--pip-six': '#e8408a',
+    '--page': `url("${clouds}") 0 0 / 480px 420px, linear-gradient(160deg, #e6dafc, #fbe0ee 50%, #d9f0fa) fixed`,
+  },
 }

@@ -9,7 +9,8 @@
   --line: #dedcd2;
   --paper: #fffcf4;
   --tint: #f3f0e7;
-  background: #f4f0e6;
+  /* Board themes set --page, --die-* and --pip-*; see ui/themes. */
+  background: var(--page, #f4f0e6);
 }
 * {
   box-sizing: border-box;
@@ -309,7 +310,7 @@ aside,
 }
 #die.six i,
 .mini.six i {
-  background: #cf3632;
+  background: var(--pip-six, #cf3632);
 }
 .row {
   height: 105px;
@@ -329,13 +330,12 @@ aside,
   align-items: stretch;
   appearance: none;
   gap: 4px;
-  background: #fffefa;
+  position: relative;
+  background: var(--die-face, #fffefa);
   border: 1px solid #192f4329;
   border-radius: 15px;
   padding: 10px;
-  box-shadow:
-    0 4px 0 #d6d3c9,
-    0 6px 9px #192f4314;
+  box-shadow: var(--die-shadow, 0 4px 0 #d6d3c9, 0 6px 9px #192f4314);
 }
 .bonus #prompt {
   color: var(--active);
@@ -387,10 +387,7 @@ aside,
   }
   .row:has(#die:enabled):hover #die {
     border-color: var(--active);
-  }
-  /* Other themes' dice keep their own shading. */
-  body.modern .row:has(#die:enabled):hover #die {
-    background: white;
+    background: var(--die-hover, var(--die-face, #fffefa));
   }
 }
 .row:has(#die:enabled):active #die {
@@ -405,14 +402,20 @@ aside,
   height: 24px;
   padding: 4px;
   border-radius: 5px;
-  background: #fffefa;
+  position: relative;
+  background: var(--die-face, #fffefa);
   box-shadow: 0 1px 2px #192f4340;
   flex: none;
 }
 #die i,
 .mini i {
-  border-radius: 50%;
-  background: var(--ink);
+  visibility: var(--pip-visibility, visible);
+  border-radius: var(--pip-radius, 50%);
+  background: var(--pip, var(--ink));
+  box-shadow: var(--pip-shadow, none);
+}
+.mini i {
+  box-shadow: var(--pip-shadow-mini, none);
 }
 #die i:empty,
 .mini i:empty {
@@ -877,9 +880,11 @@ p {
     from { opacity: .55; }
     to { opacity: 0; transform: scale(1.24); }
   }
+  #die.held {
+    transition: translate 90ms linear;
+  }
   #die.spinning {
     animation: spin 0.45s linear infinite;
-    transition: translate 90ms linear;
   }
   @keyframes spin {
     /* Explicit, so the pressed offset cannot cancel the turn. */
@@ -1208,33 +1213,10 @@ p {
   outline-offset: 2px;
 }
 .face {
-  display: none;
-}
-body.fantasy #die,
-body.fantasy .mini {
-  background: linear-gradient(150deg, #fff, #ecdcff 55%, #ffd3ea);
-}
-body.fantasy #die i,
-body.fantasy .mini i {
-  background: #6b3fb0;
-}
-body.legacy #die,
-body.legacy .mini {
-  position: relative;
-  background: transparent;
-}
-body.legacy #die {
-  box-shadow: none;
-}
-body.legacy #die i,
-body.legacy .mini i {
-  visibility: hidden;
-}
-body.legacy .face {
-  display: block;
+  display: var(--face-display, none);
   position: absolute;
   inset: 0;
-  background: url('./ui/legacy/dice.png') calc(var(--face) * 20%) 0 / 600% 100%;
+  background: var(--face-image) calc(var(--face) * 20%) 0 / 600% 100%;
 }
 .invite {
   display: flex;
@@ -1343,44 +1325,4 @@ body.legacy .face {
   box-shadow:
     0 0 0 3px var(--active),
     0 6px 22px color-mix(in srgb, var(--active) 25%, transparent);
-}
-html:has(body.fantasy) {
-  background:
-    url('./ui/clouds.svg') 0 0 / 480px 420px,
-    linear-gradient(160deg, #e6dafc, #fbe0ee 50%, #d9f0fa) fixed;
-}
-body.invention #die,
-body.invention .mini {
-  background: linear-gradient(145deg, #fdfdfc, #c9ced3 45%, #eef0f2 60%, #a6adb5);
-}
-body.invention #die i,
-body.invention .mini i {
-  background: linear-gradient(135deg, #3d464f, #77818b 55%, #525c66);
-}
-html:has(body.invention) {
-  background:
-    url('./ui/drafting.svg') 0 0 / 480px 420px,
-    #ece6d5 fixed;
-}
-/* A six stands out, as on the other boards. */
-body.fantasy #die.six i,
-body.fantasy .mini.six i {
-  background: #e8408a;
-}
-body.invention #die.six i,
-body.invention .mini.six i {
-  background: linear-gradient(135deg, #6e3218, #d08054 50%, #8f4524);
-}
-/* Square holes, shaded on the top left and lit on the bottom right. */
-body.invention #die i,
-body.invention .mini i {
-  border-radius: 1px;
-  box-shadow:
-    inset 1.5px 1.5px 2px #000a,
-    1px 1px 0 #fff;
-}
-body.invention .mini i {
-  box-shadow:
-    inset 0.5px 0.5px 1px #000a,
-    0.5px 0.5px 0 #fff;
 }
