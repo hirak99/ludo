@@ -72,7 +72,7 @@ export class Online {
     share.innerHTML = `${icon('share')}Share`
     share.hidden = true
     share.onclick = () => this.shareGame()
-    byId('react').before(share)
+    byId('tools').prepend(byId('react'), share)
     byId('new').onclick = () => navigate('')
     window.addEventListener('hashchange', () => location.reload())
     if (location.hash === '#online') {
