@@ -1338,3 +1338,8 @@ body.legacy .face {
     0 0 0 3px var(--active),
     0 6px 22px color-mix(in srgb, var(--active) 25%, transparent);
 }
+html:has(body.fantasy) {
+  background:
+    url('./ui/clouds.svg') 0 0 / 480px 420px,
+    linear-gradient(160deg, #e6dafc, #fbe0ee 50%, #d9f0fa) fixed;
+}

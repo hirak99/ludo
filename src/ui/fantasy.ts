@@ -10,7 +10,7 @@ const deep = ['#7a1745', '#0a5347', '#7c4a06', '#24307e']
 const pale = ['#ffd3e2', '#c4f2e4', '#ffeab3', '#d5dcff']
 const manes = ['#ffd84d', '#ff9fd0', '#ff7a59', '#ffa8e0']
 const plum = '#4b2a73'
-const starPath = 'M0-9 2.3-3 8.6-2.8 3.700 1.200 5.300 7.300 0 3.800-5.300 7.300-3.700 1.200-8.600-2.8-2.3-3Z'
+const starPath = 'M-1.1 -7.5Q0.0 -9.4 1.1 -7.5L2.4 -5.2Q3.1 -4.2 4.2 -3.9L6.8 -3.4Q8.9 -2.9 7.5 -1.3L5.7 0.7Q4.9 1.6 5.1 2.8L5.3 5.4Q5.5 7.6 3.5 6.7L1.1 5.7Q0.0 5.2 -1.1 5.7L-3.5 6.7Q-5.5 7.6 -5.3 5.4L-5.1 2.8Q-4.9 1.6 -5.7 0.7L-7.5 -1.3Q-8.9 -2.9 -6.8 -3.4L-4.2 -3.9Q-3.1 -4.2 -2.4 -5.2Z'
 const sparkle = (x: number, y: number, s: number, fill = '#fff', opacity = .9) =>
   `<path transform="translate(${x} ${y}) scale(${s})" d="M0-6Q.8-.8 6 0 .8.8 0 6-.8.8-6 0-.8-.8 0-6Z" fill="${fill}" opacity="${opacity}"/>`
 const heart = (x: number, y: number, s: number, fill: string, opacity = 1) =>
