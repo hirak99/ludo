@@ -216,6 +216,16 @@ function trailPaths(trail: TrailStep[]): string {
   }).join('')
 }
 
+// Shows where a moving peg is headed; gone on arrival so it never peeks out of a stack.
+function endRing(state: BoardState, color: number, index: number, position: number, animation: Animation): void {
+  const { x, y } = waypoint(position, color, index)
+  const ring = state.svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'circle')
+  const attributes = { cx: x, cy: y, r: 8, fill: 'none', stroke: inks[color], 'stroke-width': 2, opacity: .5 }
+  for (const [name, value] of Object.entries(attributes)) ring.setAttribute(name, String(value))
+  state.svg.querySelector('.ludo-ends')!.append(ring)
+  animation.onfinish = () => ring.remove()
+}
+
 function captureMarks(trail: TrailStep[], groups: Peg[][]): string {
   return trail.map(({ path, captured }) => {
     const to = path[path.length - 1]
@@ -388,6 +398,11 @@ function animatePieces(state: BoardState, previous: BoardState, positions: Map<s
     const animation = fly(mark, path)
     animation.currentTime = elapsed
     state.flights.set(key, { mark, animation, ...path })
+    const [color, index] = key.split('-').map(Number)
+    const { position } = state.pegs.get(key)!
+    const trailed = trail.some(step => step.path.at(-1) === position &&
+      step.pegs[0].color === color && step.pegs[0].index === index)
+    if (trailed) endRing(state, color, index, position, animation)
   }
 }
 
@@ -413,7 +428,7 @@ export function renderBoard(
       <rect x="-2" y="-2" width="412" height="412" rx="13" fill="url(#${id}-print)"/>
       <rect x=".2" y=".2" width="407.6" height="407.6" rx="11" fill="none" stroke="${ink}" stroke-opacity=".28" stroke-width=".7"/>
       ${colors.map(c => yard(id, c)).join('')}${track(id, game)}${directions()}${finish()}
-      ${numbers ? squareNumbers() : ''}${trailPaths(trail)}${pieces(id, pegs)}${captureMarks(trail, groups)}${counts(groups)}
+      ${numbers ? squareNumbers() : ''}${trailPaths(trail)}<g class="ludo-ends"></g>${pieces(id, pegs)}${captureMarks(trail, groups)}${counts(groups)}
     </g>
     ${controls(groups, sources, selected, targets, game.turn)}`
 
