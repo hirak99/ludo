@@ -415,8 +415,7 @@ function render() {
   el('turnCard').classList.remove('remind')
   // An online room's board is the host's choice and leaves this device's preference alone.
   const theme = online ? online.state!.theme ?? 'modern' : prefs.theme
-  document.body.classList.toggle('legacy', theme === 'legacy')
-  document.body.classList.toggle('fantasy', theme === 'fantasy')
+  for (const t of themes) document.body.classList.toggle(t, theme === t)
   const { slide } = speedFor(prefs.delay)
   const places = standings(game)
   el('results').hidden = !places

@@ -41,7 +41,8 @@ export interface Preferences {
 export const preferences: Preferences =
   { numbers: false, forced: false, autoComputer: true, delay: 1300, theme: 'modern' }
 
-const themeLabels: Record<Theme, string> = { modern: 'Modern', legacy: 'Legacy · 1999', fantasy: 'Unicorns & Dragons' }
+const themeLabels: Record<Theme, string> = { modern: 'Modern', legacy: 'Legacy · 1999', fantasy: 'Unicorns & Dragons',
+  invention: 'Age of Invention' }
 function themePicker(theme: Theme) {
   const choices = themes.map((t) =>
     `<label><input type="radio" name="theme" value="${t}" ${t === theme ? 'checked' : ''}><span class="thumb" data-theme="${t}"></span><span>${themeLabels[t]}</span></label>`)

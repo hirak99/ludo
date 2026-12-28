@@ -8,6 +8,7 @@ import legacyYellow from './legacy/yellow.png'
 import legacyBlue from './legacy/blue.png'
 
 import { fantasyBoard, fantasyPeg } from './fantasy'
+import { inventionBoard, inventionPeg } from './invention'
 
 const size = 408
 const legacyFills = ['#f00', '#008000', '#ff0', '#00f']
@@ -212,6 +213,7 @@ function pieces(id: string, placed: Map<string, Placement>, theme: Theme): strin
       <circle r="${r * 1.12}" fill="#fff"/>
       <image href="${legacyPegs[color]}" x="${-r * 1.02}" y="${-r * 1.02}" width="${r * 2.04}" height="${r * 2.04}"/>
     </g></g>`
+    if (theme === 'invention') return `<g transform="translate(${x} ${y})"><g data-peg="${key}">${inventionPeg(color, r)}</g></g>`
     if (theme === 'fantasy') return `<g transform="translate(${x} ${y})"><g data-peg="${key}">${fantasyPeg(color, r, id)}</g></g>`
     return `<g transform="translate(${x} ${y})"><g data-peg="${key}">
       <ellipse cx=".35" cy="${r * .34}" rx="${r * 1.04}" ry="${r * .82}" fill="#1b1620" opacity=".22"/>
@@ -457,7 +459,7 @@ export function renderBoard(
     <g aria-hidden="true" pointer-events="none">
       <rect x="-3.5" y="-1" width="415" height="413" rx="15" fill="${ink}" opacity=".21"/>
       <rect x="-3" y="-3" width="414" height="414" rx="14" fill="url(#${id}-paper)" stroke="${ink}" stroke-width="1.25"/>
-      ${theme === 'fantasy' ? fantasyBoard(id, game, rects) : theme === 'legacy' ? `<image href="${legacyBoard}" x="-.5" y="-.5" width="409" height="409"/>${legacyStars(game)}` : `<rect x="-2" y="-2" width="412" height="412" rx="13" fill="url(#${id}-print)"/>
+      ${theme === 'invention' ? inventionBoard(id, game, rects) : theme === 'fantasy' ? fantasyBoard(id, game, rects) : theme === 'legacy' ? `<image href="${legacyBoard}" x="-.5" y="-.5" width="409" height="409"/>${legacyStars(game)}` : `<rect x="-2" y="-2" width="412" height="412" rx="13" fill="url(#${id}-print)"/>
       <rect x=".2" y=".2" width="407.6" height="407.6" rx="11" fill="none" stroke="${ink}" stroke-opacity=".28" stroke-width=".7"/>
       ${colors.map(c => yard(id, c)).join('')}${track(id, game)}${directions()}${finish()}`}
       ${numbers ? squareNumbers() : ''}${trailPaths(trail, theme === 'legacy')}<g class="ludo-ends"></g>${pieces(id, pegs, theme)}${captureMarks(trail, groups)}${counts(groups)}
